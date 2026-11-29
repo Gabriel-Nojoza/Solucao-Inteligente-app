@@ -1,0 +1,221 @@
+/* ===== CELULAR (padrão) ===== */
+
+/* A tela tem exatamente a altura do celular: nada de rolar.
+   Fundo em 2 camadas:
+   1) clareado branco que começa 290px acima do fim da tela (atrás do formulário);
+   2) a imagem do celular. Se a tela for baixa, a imagem sobe (valor negativo)
+      para o logo não ficar atrás do formulário. */
+.tela {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(to bottom, transparent calc(100% - 290px), rgba(255, 255, 255, 0.92) calc(100% - 230px)),
+    var(--login-celular);
+  background-color: var(--azul);
+}
+
+/* Espaço vazio em cima: ocupa o que sobrar da tela. */
+.marca {
+  flex: 1;
+}
+
+/* O formulário fica embaixo, só com a altura que precisa. */
+.lado {
+  padding: 0 24px 24px;
+}
+
+/* No celular o formulário não tem caixa: sem fundo, sem borda, sem sombra. */
+.cartao {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto;
+  color: #0d1b3e;
+  display: flex;
+  flex-direction: column;
+}
+
+/* No celular escondemos o título e os rótulos: ficam só as linhas. */
+.app,
+.cartao h1,
+.dica,
+.cartao label {
+  display: none;
+}
+
+.app {
+  color: var(--azul);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cartao h1 {
+  font-size: 1.5rem;
+}
+
+.dica {
+  margin: 4px 0 18px;
+  color: #3d4b66;
+  font-size: 0.95rem;
+}
+
+/* Campo "linha": só a borda de baixo. */
+.cartao input {
+  width: 100%;
+  height: 52px;
+  margin-bottom: 18px;
+  padding: 0 2px;
+  border: none;
+  border-bottom: 2px solid color-mix(in srgb, var(--azul) 35%, transparent);
+  border-radius: 0;
+  background: transparent;
+  color: #0d1b3e;
+  font-size: 1rem;
+}
+
+.cartao input::placeholder {
+  color: #5b6782;
+}
+
+/* Ao tocar no campo, a linha fica azul forte. */
+.cartao input:focus {
+  outline: none;
+  border-bottom-color: var(--azul);
+}
+
+.campoSenha {
+  position: relative;
+}
+
+.campoSenha input {
+  padding-right: 96px;
+}
+
+.mostrar {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  height: 36px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--azul);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.erro {
+  margin: -4px 0 14px;
+  color: #c62828;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.entrar {
+  height: 50px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 12px;
+  background: var(--azul);
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.entrar:hover {
+  background: var(--azul-escuro);
+}
+
+.entrar:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.ajuda {
+  margin-top: 16px;
+  text-align: center;
+  color: #3d4b66;
+  font-size: 0.85rem;
+}
+
+/* ===== NOTEBOOK / COMPUTADOR (tela com 900px ou mais) ===== */
+
+@media (min-width: 900px) {
+  /* A capa cobre a tela toda; o cartão fica à direita, centralizado na altura. */
+  .tela {
+    height: 100dvh;
+    flex-direction: row;
+    justify-content: var(--login-lado);
+    align-items: center;
+    padding: 32px;
+    background: var(--login-capa);
+    background-color: #dfe8f7;
+  }
+
+  .marca {
+    display: none;
+  }
+
+  .lado {
+    flex: none;
+    width: 360px;
+    padding: 0;
+  }
+
+  /* No computador o formulário volta a ser o cartão de vidro fosco. */
+  .cartao {
+    padding: 36px 32px;
+    background:
+      linear-gradient(90deg, var(--amarelo), var(--vermelho)) top / 100% 5px no-repeat,
+      rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 20px;
+    box-shadow: 0 16px 40px color-mix(in srgb, var(--azul-escuro) 25%, transparent);
+  }
+
+  /* Título e rótulos aparecem de novo. */
+  .app,
+  .cartao h1,
+  .dica {
+    display: block;
+  }
+
+  .cartao label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  /* Campos voltam a ser caixinhas. */
+  .cartao input {
+    height: 46px;
+    margin-bottom: 14px;
+    padding: 0 14px;
+    border: 1px solid color-mix(in srgb, var(--azul) 20%, transparent);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.8);
+  }
+
+  .cartao input:focus {
+    outline: 2px solid var(--azul);
+    border-color: transparent;
+  }
+
+  .mostrar {
+    top: 5px;
+    right: 6px;
+    padding: 0 12px;
+  }
+
+  .entrar {
+    margin-top: 0;
+  }
+}
