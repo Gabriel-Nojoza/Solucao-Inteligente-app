@@ -14,9 +14,13 @@ import TelaMeta from "./TelaMeta";
 import TelaPedidos from "./TelaPedidos";
 import TelaTitulos from "./TelaTitulos";
 import { ListaClientes, ListaMeta, ListaPedidos, ListaTitulos, type FiltroMeta } from "./SupervisorListas";
+import { AreaAzul } from "./AreaRitmo";
+import { FaixaFiltros, PainelFiltros } from "./Filtros";
+import { useRitmo } from "./useRitmo";
+import { chipsDosFiltros, type Ritmo } from "@/lib/ritmo";
+import rt from "./ritmo.module.css";
 import {
   carregarEquipe,
-  COR_SITUACAO,
   iniciais,
   juntarNomes,
   milhar,
@@ -27,7 +31,6 @@ import {
   quandoAtualizou,
   ranking,
   resumoVencido,
-  situacao,
   type Equipe,
   type Vendedor,
 } from "@/lib/supervisor";
@@ -329,14 +332,19 @@ function CapaSupervisor({ e, nome, onIr }: { e: Equipe; nome: string; onIr: (aba
 }
 
 // ---------------------------------------------------------------- Raio-x do vendedor
-const SELO: Record<string, string> = { batendo: v.seloVerde, ritmo: s.seloRitmo, abaixo: v.seloLaranja, longe: v.seloVermelho };
+function tituloMeta(d: Ritmo) {
+  const p = d.periodo;
+  if (p.mesIni.slice(0, 7) !== p.mesFim.slice(0, 7)) return "Meta do período";
+  return `Meta de ${new Date(`${p.mesIni}T12:00:00`).toLocaleDateString("pt-BR", { month: "long" })}`;
+}
 
 function RaioX({ e, vend, onVoltar, onVerTelas }: { e: Equipe; vend: Vendedor; onVoltar: () => void; onVerTelas: () => void }) {
   const rank = ranking(e);
   const posicao = rank.findIndex((x) => x.codusur === vend.codusur) + 1;
-  const sit = situacao(vend.pct, e.ritmo);
   const falta = vend.meta - vend.realizado;
   const r = vend.resumo;
+  // Área azul: o robô ritmo-bi com os números só deste vendedor, usando os filtros da tela Equipe
+  const ritmo = useRitmo("equipe", vend.codusur);
 
   // Positivação, ticket e pedidos do mês
   const valorMes = vend.pedidosMes.reduce((t, p) => t + p.valor, 0);
@@ -376,33 +384,40 @@ function RaioX({ e, vend, onVoltar, onVerTelas }: { e: Equipe; vend: Vendedor; o
         <p>Equipe{e.atualizado ? ` · atualizado ${quandoAtualizou(e.atualizado).texto}` : ""}</p>
       </div>
 
-      <div className={v.cartao}>
-        <div className={s.pessoa}>
-          <span className={s.avatar}>{iniciais(vend.nome)}</span>
-          <div>
-            <strong>{vend.nome}</strong>
-            <span className={s.sub}>
-              RCA {vend.codusur} · {plural(vend.clientes, "cliente", "clientes")}
-              {posicao > 0 && ` · ${posicao}º no ranking`}
-            </span>
-          </div>
-          {vend.temMeta ? <span className={SELO[sit]}>{pct(vend.pct)}</span> : <span className={v.selo}>sem meta</span>}
+      {/* Quem é + a área azul com os números DELE (mesmos filtros da tela Equipe) */}
+      <div className={s.pessoa}>
+        <span className={s.avatar}>{iniciais(vend.nome)}</span>
+        <div>
+          <strong>{vend.nome}</strong>
+          <span className={s.sub}>
+            RCA {vend.codusur} · {plural(vend.clientes, "cliente", "clientes")}
+            {posicao > 0 && ` · ${posicao}º no ranking`}
+          </span>
         </div>
-        {vend.temMeta && (
-          <>
-            <div className={s.trilho} style={{ marginTop: 12 }} aria-hidden="true">
-              <i style={{ width: `${Math.min(100, vend.pct)}%`, background: COR_SITUACAO[sit] }} />
-              {e.ritmo > 0 && e.ritmo < 1 && <b style={{ left: `${e.ritmo * 100}%` }} />}
-            </div>
-            <div className={s.baixo} style={{ marginTop: 6 }}>
-              <span>
-                {reais(vend.realizado)} de {reais(vend.meta)}
-              </span>
-              <span>{falta > 0 ? `falta ${reais(falta)}` : `meta batida, ${reais(-falta)} acima`}</span>
-            </div>
-          </>
-        )}
       </div>
+      <FaixaFiltros chips={chipsDosFiltros(ritmo.filtros)} onClick={ritmo.abrir} />
+      {ritmo.dados ? (
+        <div className={ritmo.carregando ? rt.recalculando : undefined} aria-busy={ritmo.carregando}>
+          <AreaAzul dados={ritmo.dados} titulo={tituloMeta(ritmo.dados)} />
+        </div>
+      ) : ritmo.erro ? (
+        <div className={rt.erro}>
+          {ritmo.erro}
+          <button type="button" onClick={ritmo.tentarDeNovo}>
+            Tentar de novo
+          </button>
+        </div>
+      ) : (
+        <Esqueleto linhas={1} altura={330} />
+      )}
+      <PainelFiltros
+        aberto={ritmo.painel}
+        valor={ritmo.filtros}
+        opcoes={ritmo.opcoes}
+        erroOpcoes={ritmo.erroOpcoes}
+        onAplicar={ritmo.aplicar}
+        onFechar={ritmo.fechar}
+      />
 
       <div className={s.meta3}>
         <div className={s.kpi}>
@@ -410,7 +425,7 @@ function RaioX({ e, vend, onVoltar, onVerTelas }: { e: Equipe; vend: Vendedor; o
           <strong>
             {vend.positivados}/{vend.clientes}
           </strong>
-          <small>{vend.clientes ? pct((vend.positivados / vend.clientes) * 100, 0) : "–"}</small>
+          <small>{vend.clientes && vend.positivados <= vend.clientes ? pct((vend.positivados / vend.clientes) * 100, 0) : "–"}</small>
         </div>
         <div className={s.kpi}>
           <span>Ticket médio</span>

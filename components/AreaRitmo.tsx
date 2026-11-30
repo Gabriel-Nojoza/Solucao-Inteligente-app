@@ -65,7 +65,8 @@ export function AreaAzul({ dados, titulo, equipe = false }: Hero) {
   const ritmo = p.ritmo * 100;
   const bateu = temMeta && t.ped >= t.meta;
   const pctTend = temMeta ? (t.tendencia / t.meta) * 100 : 0;
-  const positivacao = t.carteira > 0 ? (t.clientes / t.carteira) * 100 : null;
+  // Vendeu para mais clientes do que tem na carteira (clientes de outro RCA): o % não faz sentido
+  const positivacao = t.carteira > 0 && t.clientes <= t.carteira ? (t.clientes / t.carteira) * 100 : null;
 
   const indicadores: [string, string][] = [
     ["Ped. enviados", inteiro(t.ped)],
