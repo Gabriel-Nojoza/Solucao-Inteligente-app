@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { buscarTudo, dataCurta, hojeISO, numero, pct, plural, reais } from "@/lib/telas";
+import { buscarTudo, dataCurta, doVendedor, hojeISO, numero, pct, plural, reais } from "@/lib/telas";
 import Esqueleto from "./Esqueleto";
 import v from "./vendedor.module.css";
 import styles from "./meta.module.css";
@@ -37,7 +37,8 @@ function somaDias(iso: string, n: number): string {
   return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10);
 }
 
-export default function TelaMeta() {
+// codusur: o supervisor vendo a tela de um vendedor da equipe (sem ele: a do próprio login)
+export default function TelaMeta({ codusur }: { codusur?: number } = {}) {
   const [dias, setDias] = useState<Dia[] | null>(null);
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [carteira, setCarteira] = useState(0);
@@ -45,10 +46,11 @@ export default function TelaMeta() {
   const [periodo, setPeriodo] = useState<Periodo>("mes");
 
   useEffect(() => {
+    const contar = supabase.from("fca_clientes").select("codcli", { count: "exact", head: true });
     Promise.all([
-      buscarTudo<Dia>("fca_vendas_dia", "data, meta, realizado, pedidos, atualizado_em", "data"),
-      buscarTudo<Pedido>("fca_pedidos", "numped, codcli, data, valor", "data"),
-      supabase.from("fca_clientes").select("codcli", { count: "exact", head: true }),
+      buscarTudo<Dia>("fca_vendas_dia", "data, meta, realizado, pedidos, atualizado_em", "data", doVendedor(codusur)),
+      buscarTudo<Pedido>("fca_pedidos", "numped, codcli, data, valor", "data", doVendedor(codusur)),
+      codusur === undefined ? contar : contar.eq("codusur", codusur),
     ])
       .then(([d, p, c]) => {
         setDias(d.map((x) => ({ ...x, meta: Number(x.meta), realizado: Number(x.realizado) })));
@@ -59,7 +61,7 @@ export default function TelaMeta() {
         setErro(true);
         setDias([]);
       });
-  }, []);
+  }, [codusur]);
 
   if (dias === null) {
     return (

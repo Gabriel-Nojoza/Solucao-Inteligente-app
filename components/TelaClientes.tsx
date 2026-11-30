@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { FileText, MessageCircle, Phone, Search } from "lucide-react";
 import { normalizar } from "@/lib/formato";
 import { MARCA } from "@/lib/marca";
-import { buscarTudo, dataCurta, diasEntre, hojeISO, linkLigar, linkWhatsApp, numero, pct, reais } from "@/lib/telas";
+import { buscarTudo, dataCurta, diasEntre, doVendedor, hojeISO, linkLigar, linkWhatsApp, numero, pct, reais } from "@/lib/telas";
 import Esqueleto from "./Esqueleto";
 import v from "./vendedor.module.css";
 import styles from "./clientes.module.css";
@@ -30,9 +30,9 @@ function iniciais(nome: string): string {
   return ((p[0]?.[0] ?? "") + (p[1]?.[0] ?? "")).toUpperCase();
 }
 
-type Props = { onFicha: (codcli: number) => void };
+type Props = { onFicha: (codcli: number) => void; codusur?: number }; // codusur: supervisor vendo um vendedor
 
-export default function TelaClientes({ onFicha }: Props) {
+export default function TelaClientes({ onFicha, codusur }: Props) {
   const [clientes, setClientes] = useState<Cliente[] | null>(null);
   const [vencido, setVencido] = useState<Map<number, number>>(new Map());
   const [erro, setErro] = useState(false);
@@ -44,8 +44,8 @@ export default function TelaClientes({ onFicha }: Props) {
   useEffect(() => {
     const hoje = hojeISO();
     Promise.all([
-      buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, cidade, telefone, ultima_compra, media_mensal, disponivel, bloqueado", "codcli"),
-      buscarTudo<Titulo>("fca_titulos", "codcli, valor, vencimento", "vencimento"),
+      buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, cidade, telefone, ultima_compra, media_mensal, disponivel, bloqueado", "codcli", doVendedor(codusur)),
+      buscarTudo<Titulo>("fca_titulos", "codcli, valor, vencimento", "vencimento", doVendedor(codusur)),
     ])
       .then(([c, t]) => {
         setClientes(c.map((x) => ({ ...x, media_mensal: Number(x.media_mensal ?? 0), disponivel: Number(x.disponivel) })));
@@ -57,7 +57,7 @@ export default function TelaClientes({ onFicha }: Props) {
         setErro(true);
         setClientes([]);
       });
-  }, []);
+  }, [codusur]);
 
   if (clientes === null) {
     return (

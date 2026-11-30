@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Unlock } from "lucide-react";
-import { buscarTudo, dataCurta, hojeISO, plural, reais, reaisCent } from "@/lib/telas";
+import { buscarTudo, dataCurta, doVendedor, hojeISO, plural, reais, reaisCent } from "@/lib/telas";
 import Esqueleto from "./Esqueleto";
 import ModalPedido from "./ModalPedido";
 import v from "./vendedor.module.css";
@@ -32,7 +32,8 @@ const TEXTO: Record<string, string> = {
   F: "Fechado (faturado)",
 };
 
-export default function TelaPedidos() {
+// codusur: o supervisor vendo os pedidos de um vendedor (só olha: sem "Pedir liberação")
+export default function TelaPedidos({ codusur }: { codusur?: number } = {}) {
   const [pedidos, setPedidos] = useState<Pedido[] | null>(null);
   const [clientes, setClientes] = useState<Map<number, Cliente>>(new Map());
   const [erro, setErro] = useState(false);
@@ -42,8 +43,8 @@ export default function TelaPedidos() {
 
   useEffect(() => {
     Promise.all([
-      buscarTudo<Pedido>("fca_pedidos", "numped, codcli, cliente, data, hora, posicao, valor, itens", "data"),
-      buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, disponivel, credito", "codcli"),
+      buscarTudo<Pedido>("fca_pedidos", "numped, codcli, cliente, data, hora, posicao, valor, itens", "data", doVendedor(codusur)),
+      buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, disponivel, credito", "codcli", doVendedor(codusur)),
     ])
       .then(([p, c]) => {
         setPedidos(p.map((x) => ({ ...x, valor: Number(x.valor) })));
@@ -53,7 +54,7 @@ export default function TelaPedidos() {
         setErro(true);
         setPedidos([]);
       });
-  }, []);
+  }, [codusur]);
 
   if (pedidos === null) {
     return (
@@ -170,7 +171,7 @@ export default function TelaPedidos() {
                 </ol>
                 <div className={styles.rodape}>
                   <span className={bloqueado ? styles.textoBloqueado : undefined}>{TEXTO[p.posicao] ?? `Posição ${p.posicao}`}</span>
-                  {bloqueado && c && (
+                  {bloqueado && c && codusur === undefined && (
                     <button type="button" className={v.acao} onClick={() => setPedindo(c)}>
                       <Unlock size={15} /> Pedir liberação
                     </button>

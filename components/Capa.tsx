@@ -43,6 +43,7 @@ type Props = {
   codusur?: number | null;
   equipe?: string;
   onIr: (destino: Destino) => void;
+  somenteLeitura?: boolean; // supervisor vendo a capa de um vendedor: sem "Pedir crédito"
 };
 
 const NUMEROS: (keyof LinhaCapa)[] = [
@@ -90,7 +91,7 @@ const ritmo = (l: { dias_decorridos: number; dias_uteis: number }) => (l.dias_ut
 const projecao = (l: LinhaCapa) =>
   l.dias_decorridos > 0 ? (l.realizado_ate_ontem / l.dias_decorridos) * l.dias_uteis : l.realizado_mes;
 
-export default function Capa({ papel, nome, codusur, equipe, onIr }: Props) {
+export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitura = false }: Props) {
   const [linhas, setLinhas] = useState<LinhaCapa[] | null>(null);
   const [erro, setErro] = useState(false);
 
@@ -271,7 +272,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr }: Props) {
             texto={valorVencido > 0 ? `${reais(valorVencido)} vencido` : "nada vencido"}
             onClick={() => onIr("titulos")}
           />
-          <Cartao
+          {!somenteLeitura && <Cartao
             icone={<DollarSign size={20} />}
             cor="verde"
             titulo="Pedir crédito / limite"
@@ -281,7 +282,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr }: Props) {
                 : "crédito e aumento de limite"
             }
             onClick={() => onIr("credito")}
-          />
+          />}
           <Cartao
             icone={<FileText size={20} />}
             cor="cinza"

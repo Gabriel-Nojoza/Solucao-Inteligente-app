@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { MessageCircle, Unlock } from "lucide-react";
 import { MARCA } from "@/lib/marca";
-import { buscarTudo, dataCurta, diasEntre, hojeISO, linkWhatsApp, numero, plural, reais, reaisCent } from "@/lib/telas";
+import { buscarTudo, dataCurta, diasEntre, doVendedor, hojeISO, linkWhatsApp, numero, plural, reais, reaisCent } from "@/lib/telas";
 import Esqueleto from "./Esqueleto";
 import ModalPedido from "./ModalPedido";
 import v from "./vendedor.module.css";
@@ -33,7 +33,8 @@ type Cliente = {
 };
 type Filtro = "vencidos" | "avencer" | "todos";
 
-export default function TelaTitulos({ onFicha }: { onFicha: (codcli: number) => void }) {
+// codusur: o supervisor vendo os títulos de um vendedor (só olha: sem "Pedir liberação")
+export default function TelaTitulos({ onFicha, codusur }: { onFicha: (codcli: number) => void; codusur?: number }) {
   const [titulos, setTitulos] = useState<Titulo[] | null>(null);
   const [clientes, setClientes] = useState<Map<number, Cliente>>(new Map());
   const [erro, setErro] = useState(false);
@@ -42,8 +43,8 @@ export default function TelaTitulos({ onFicha }: { onFicha: (codcli: number) => 
 
   useEffect(() => {
     Promise.all([
-      buscarTudo<Titulo>("fca_titulos", "codcli, cliente, duplicata, prestacao, valor, vencimento, cobranca, numnota", "vencimento"),
-      buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, cidade, telefone, limite, em_aberto, credito, disponivel, bloqueado", "codcli"),
+      buscarTudo<Titulo>("fca_titulos", "codcli, cliente, duplicata, prestacao, valor, vencimento, cobranca, numnota", "vencimento", doVendedor(codusur)),
+      buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, cidade, telefone, limite, em_aberto, credito, disponivel, bloqueado", "codcli", doVendedor(codusur)),
     ])
       .then(([t, c]) => {
         setTitulos(t.map((x) => ({ ...x, valor: Number(x.valor) })));
@@ -53,7 +54,7 @@ export default function TelaTitulos({ onFicha }: { onFicha: (codcli: number) => 
         setErro(true);
         setTitulos([]);
       });
-  }, []);
+  }, [codusur]);
 
   if (titulos === null) {
     return (
@@ -195,7 +196,7 @@ export default function TelaTitulos({ onFicha }: { onFicha: (codcli: number) => 
                   <a className={v.acaoWhats} href={whats ?? undefined} target="_blank" rel="noreferrer" aria-disabled={!whats}>
                     <MessageCircle size={16} /> Cobrar no WhatsApp
                   </a>
-                  {c && (
+                  {c && codusur === undefined && (
                     <button type="button" className={v.acao} onClick={() => setPedindo(c)}>
                       <Unlock size={16} /> Pedir liberação
                     </button>

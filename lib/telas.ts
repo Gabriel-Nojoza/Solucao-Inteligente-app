@@ -2,11 +2,24 @@
 import { supabase } from "./supabase";
 import { moeda } from "./formato";
 
+// Filtros simples para buscarTudo: { eq: { codusur: 1808 }, gte: { data: "2026-10-01" } }
+export type Filtro = {
+  eq?: Record<string, string | number>;
+  gte?: Record<string, string | number>;
+  lt?: Record<string, string | number>;
+};
+
+// Só um vendedor (o supervisor vendo "as telas dele"); sem código = o que o login enxerga.
+export const doVendedor = (codusur?: number): Filtro | undefined => (codusur === undefined ? undefined : { eq: { codusur } });
+
 // O banco devolve no máximo 1.000 linhas por vez: busca de 1.000 em 1.000.
-export async function buscarTudo<T>(tabela: string, colunas: string, ordem?: string): Promise<T[]> {
+export async function buscarTudo<T>(tabela: string, colunas: string, ordem?: string, filtro?: Filtro): Promise<T[]> {
   const todos: T[] = [];
   for (let inicio = 0; ; inicio += 1000) {
     let consulta = supabase.from(tabela).select(colunas).range(inicio, inicio + 999);
+    for (const [coluna, valor] of Object.entries(filtro?.eq ?? {})) consulta = consulta.eq(coluna, valor);
+    for (const [coluna, valor] of Object.entries(filtro?.gte ?? {})) consulta = consulta.gte(coluna, valor);
+    for (const [coluna, valor] of Object.entries(filtro?.lt ?? {})) consulta = consulta.lt(coluna, valor);
     if (ordem) consulta = consulta.order(ordem);
     const { data, error } = await consulta;
     if (error) throw error;

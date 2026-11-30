@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardList, Clock, FileCheck2, Gauge, History, Home, Inbox, Receipt, UserCog, Users } from "lucide-react";
+import { BarChart3, ClipboardList, FileCheck2, Gauge, History, Home, Inbox, Receipt, UserCog, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import BarraTopo, { type ItemMenu } from "@/components/BarraTopo";
 import Capa, { type Destino } from "@/components/Capa";
-import Equipe from "@/components/Equipe";
 import Esqueleto from "@/components/Esqueleto";
+import Supervisor, { type AbaSupervisor } from "@/components/Supervisor";
 import PainelAprovacao, { type Filtro } from "@/components/PainelAprovacao";
 import TelaClientes from "@/components/TelaClientes";
 import TelaCredito from "@/components/TelaCredito";
@@ -27,6 +27,8 @@ type Perfil = {
 
 // Primeira tela de cada tipo de acesso
 const ABA_INICIAL: Record<Perfil["papel"], string> = { vendedor: "inicio", aprovador: "fila", supervisor: "inicio" };
+
+const ABAS_SUPERVISOR: AbaSupervisor[] = ["inicio", "equipe", "clientes", "pedidos", "titulos"];
 
 // Qual item do menu da aprovadora mostra qual parte do painel.
 const FILTRO_DA_ABA: Record<string, Filtro> = { fila: "pendente", lancar: "aprovado", historico: "historico" };
@@ -124,7 +126,7 @@ export default function Inicio() {
   }
 
   // Atalhos da Capa. "Ficha do cliente" abre a lista de clientes para escolher qual.
-  function irPara(destino: Destino) {
+  function irPara(destino: Destino | AbaSupervisor) {
     trocarAba(destino === "ficha" ? "clientes" : destino);
     window.scrollTo({ top: 0 });
   }
@@ -159,9 +161,12 @@ export default function Inicio() {
       ]
     : ehSupervisor
       ? [
+          // Menu do supervisor igual ao desenho: Início · Equipe · Clientes · Pedidos · Títulos
           { id: "inicio", rotulo: "Início", icone: Home },
-          { id: "equipe", rotulo: "Equipe", icone: Users },
-          { id: "semcompra", rotulo: "Sem compra", icone: Clock },
+          { id: "equipe", rotulo: "Equipe", icone: BarChart3 },
+          { id: "clientes", rotulo: "Clientes", icone: Users },
+          { id: "pedidos", rotulo: "Pedidos", icone: ClipboardList },
+          { id: "titulos", rotulo: "Títulos", icone: Receipt },
         ]
       : [
           { id: "fila", rotulo: "Fila", icone: Inbox, contador: contagem.fila },
@@ -188,9 +193,11 @@ export default function Inicio() {
       />
 
       <main className={styles.conteudo}>
-        {ehVendedor && ficha !== null ? (
+        {ehSupervisor ? (
+          <Supervisor aba={ABAS_SUPERVISOR.includes(aba as AbaSupervisor) ? (aba as AbaSupervisor) : "inicio"} toques={toques} nome={perfil.nome} onAba={irPara} />
+        ) : ehVendedor && ficha !== null ? (
           <TelaFicha key={ficha} codcli={ficha} onVoltar={fecharFicha} />
-        ) : aba === "inicio" && (ehVendedor || ehSupervisor) ? (
+        ) : aba === "inicio" && ehVendedor ? (
           <Capa
             key={toques}
             papel={ehVendedor ? "vendedor" : "supervisor"}
@@ -211,8 +218,6 @@ export default function Inicio() {
           ) : (
             <TelaCredito key={toques} />
           )
-        ) : ehSupervisor ? (
-          <Equipe key={`${aba}-${toques}`} modo={aba === "semcompra" ? "semcompra" : "equipe"} equipe={equipe} />
         ) : aba === "vendedores" ? (
           <Vendedores />
         ) : (
