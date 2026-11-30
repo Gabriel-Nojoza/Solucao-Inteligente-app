@@ -28,13 +28,18 @@ Usar o **Session pooler** (não o "Direct connection"): a conexão direta do Sup
 ## 3. Certificado (evita o erro "certificado inválido")
 O Supabase usa um certificado próprio, que o Windows não conhece.
 1. Supabase > Project Settings > Database > **SSL Configuration** > **Download certificate**.
-2. No computador do Power BI Desktop: clicar 2 vezes no arquivo > Instalar certificado > **Máquina Local** >
-   "Colocar todos os certificados no repositório a seguir" > **Autoridades de Certificação Raiz Confiáveis** > Concluir.
-3. Fazer o mesmo no computador do **gateway**, se o Power BI online usar um.
+2. Antes de instalar, conferir: clicar 2 vezes no arquivo > deve dizer "Emitido para: **Supabase Root 2021 CA**",
+   válido até 26/04/2031 (impressão digital começa com **A4518A09**).
+3. Instalar certificado > **Máquina Local** (pede senha de administrador do Windows) >
+   "Colocar todos os certificados no repositório a seguir" > Procurar > **Autoridades de Certificação Raiz Confiáveis** > Concluir.
+   - "Usuário Atual" (sem administrador) serve só para o Power BI Desktop daquele usuário.
+   - O **gateway** roda como um serviço do Windows, com outro usuário: para ele, tem que ser **Máquina Local**,
+     no computador onde o gateway está instalado. Depois, reiniciar o gateway (app do gateway > Configurações do serviço > Reiniciar).
+4. Fechar e abrir de novo o Power BI Desktop.
 
 ## 4. No Power BI Desktop
 1. Obter dados > **Banco de dados PostgreSQL**.
-2. Servidor: `host:5432` · Banco de dados: `postgres` · Modo: **Importar**.
+2. Servidor: `host:5432` (digitar à mão; colado pode vir com espaço e dar "Insira um valor válido") · Banco de dados: `postgres` · Modo: **Importar**.
 3. Credenciais: aba **Banco de dados** > usuário e senha do passo 2.
 4. Marcar `bi.creditos` e `bi.limite_previsto` > Carregar.
 5. Relacionar com o modelo do Winthor por `codcli` (cliente) e `codusur` (vendedor).
