@@ -1,15 +1,29 @@
 "use client";
 
-// Estado da tela de Ritmo: filtros (guardados na sessão), dados do robô, painel e opções.
+// Estado das telas que perguntam ao Power BI pelo robô ritmo-bi: filtros (guardados na sessão),
+// dados, painel de filtros e opções do painel.
+// O supervisor usa a MESMA chave ("equipe") em Equipe, Clientes, Pedidos, Títulos e Raio-x:
+// escolheu o vendedor Gabriel numa tela, as outras também mostram só ele.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { buscarOpcoes, buscarRitmo, guardarFiltros, lerFiltros, type FiltrosRitmo, type Opcoes, type Ritmo, type Situacao } from "@/lib/ritmo";
+import { buscarBI, buscarOpcoes, guardarFiltros, lerFiltros, type Acao, type FiltrosRitmo, type Opcoes, type Ritmo, type Situacao } from "@/lib/ritmo";
 
-export function useRitmo(tela: string, codusur?: number, situacaoInicial?: Situacao) {
+// O que cada tela manda para o robô (o resto dos filtros não muda a conta dela)
+function chaveDaBusca(acao: Acao, f: FiltrosRitmo): string {
+  const comum = [f.filial, f.vendedor?.cod];
+  if (acao === "clientes") return JSON.stringify([...comum, f.tipos, f.fornecedor?.cod]);
+  if (acao === "titulos") return JSON.stringify([...comum, f.vencimento]);
+  return JSON.stringify([...comum, f.tipos, f.periodo, f.de, f.ate, f.fornecedor?.cod]);
+}
+
+export function useRitmo<T = Ritmo>(tela: string, codusur?: number, situacaoInicial?: Situacao, acao: Acao = "ritmo") {
   const [filtros, setFiltros] = useState<FiltrosRitmo>(() => {
     const f = lerFiltros(tela);
-    return situacaoInicial ? { ...f, situacao: situacaoInicial } : f;
+    if (!situacaoInicial) return f;
+    const comSituacao = { ...f, situacao: situacaoInicial };
+    guardarFiltros(tela, comSituacao); // veio da capa ("Abaixo do ritmo"): vale nas outras telas também
+    return comSituacao;
   });
-  const [dados, setDados] = useState<Ritmo | null>(null);
+  const [dados, setDados] = useState<T | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [tentativa, setTentativa] = useState(0);
@@ -17,17 +31,14 @@ export function useRitmo(tela: string, codusur?: number, situacaoInicial?: Situa
   const [opcoes, setOpcoes] = useState<Opcoes | null>(null);
   const [erroOpcoes, setErroOpcoes] = useState<string | null>(null);
 
-  // Só o que muda a conta vai para o robô ("situação" só filtra a tabela na tela)
-  const chave = useMemo(
-    () => JSON.stringify([filtros.tipos, filtros.periodo, filtros.de, filtros.ate, filtros.filial, filtros.fornecedor?.cod, filtros.vendedor?.cod]),
-    [filtros],
-  );
+  // Só o que muda a conta vai para o robô ("situação" só filtra a lista na tela)
+  const chave = useMemo(() => chaveDaBusca(acao, filtros), [acao, filtros]);
 
   useEffect(() => {
     let vivo = true;
     setCarregando(true);
     setErro(null);
-    buscarRitmo(filtros, codusur)
+    buscarBI<T>(acao, filtros, codusur)
       .then((d) => vivo && setDados(d))
       .catch((e: Error) => vivo && setErro(e.message))
       .finally(() => vivo && setCarregando(false));
@@ -35,7 +46,7 @@ export function useRitmo(tela: string, codusur?: number, situacaoInicial?: Situa
       vivo = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- "chave" resume os filtros que importam
-  }, [chave, codusur, tentativa]);
+  }, [chave, acao, codusur, tentativa]);
 
   // Opções do painel (filiais, tipos, fornecedores): só quando abrir pela primeira vez
   useEffect(() => {

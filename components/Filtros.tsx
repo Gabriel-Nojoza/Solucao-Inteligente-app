@@ -5,7 +5,19 @@
 // Os filtros ativos ficam numa faixa abaixo do título.
 import { useEffect, useMemo, useState } from "react";
 import { Check, Lock, Search, X } from "lucide-react";
-import { FILTROS_PADRAO, nomeTipo, type Escolha, type FiltrosRitmo, type Opcoes, type Periodo, type Situacao } from "@/lib/ritmo";
+import {
+  FILTROS_PADRAO,
+  GRUPOS_TELA,
+  NOME_VENCIMENTO,
+  nomeTipo,
+  type Escolha,
+  type FiltrosRitmo,
+  type Grupos,
+  type Opcoes,
+  type Periodo,
+  type Situacao,
+  type Vencimento,
+} from "@/lib/ritmo";
 import f from "./filtros.module.css";
 
 // ---------------------------------------------------------------- logo que abre os filtros
@@ -41,6 +53,7 @@ type Props = {
   erroOpcoes?: string | null;
   supervisor?: boolean;
   equipe?: Escolha[]; // supervisor: lista de vendedores para o filtro "Vendedor"
+  grupos?: Grupos; // quais filtros esta tela mostra (sem isso: os da Meta / da Equipe)
   onAplicar: (f: FiltrosRitmo) => void;
   onFechar: () => void;
 };
@@ -57,7 +70,8 @@ const SITUACOES: [Situacao, string][] = [
   ["batendo", "Batendo"],
 ];
 
-export function PainelFiltros({ aberto, valor, opcoes, erroOpcoes, supervisor = false, equipe = [], onAplicar, onFechar }: Props) {
+export function PainelFiltros({ aberto, valor, opcoes, erroOpcoes, supervisor = false, equipe = [], grupos, onAplicar, onFechar }: Props) {
+  const g: Grupos = grupos ?? (supervisor ? GRUPOS_TELA.equipe : GRUPOS_TELA.meta);
   const [rascunho, setRascunho] = useState<FiltrosRitmo>(valor);
   const [aviso, setAviso] = useState("");
 
@@ -83,11 +97,14 @@ export function PainelFiltros({ aberto, valor, opcoes, erroOpcoes, supervisor = 
   if (!aberto) return null;
 
   const muda = (parte: Partial<FiltrosRitmo>) => setRascunho((r) => ({ ...r, ...parte }));
-  const alternaTipo = (t: number) => muda({ tipos: rascunho.tipos.includes(t) ? rascunho.tipos.filter((x) => x !== t) : [...rascunho.tipos, t].sort((a, b) => a - b) });
+  const alternaTipo = (t: number) =>
+    muda({
+      tipos: rascunho.tipos.includes(t) ? rascunho.tipos.filter((x) => x !== t) : [...rascunho.tipos, t].sort((a, b) => a - b),
+    });
 
   function aplicar() {
-    if (rascunho.tipos.length === 0) return setAviso("Marque pelo menos um tipo de venda.");
-    if (rascunho.periodo === "personalizado") {
+    if (g.tipo && rascunho.tipos.length === 0) return setAviso("Marque pelo menos um tipo de venda.");
+    if (g.periodo && rascunho.periodo === "personalizado") {
       if (!rascunho.de || !rascunho.ate) return setAviso("Escolha a data de início e de fim.");
       if (rascunho.de > rascunho.ate) return setAviso("A data de início precisa ser antes da data de fim.");
     }
@@ -104,72 +121,90 @@ export function PainelFiltros({ aberto, valor, opcoes, erroOpcoes, supervisor = 
           </button>
         </div>
 
-        <Grupo titulo="Tipo de venda">
-          {tipos.map((t) => (
-            <Opcao key={t} marcado={rascunho.tipos.includes(t)} onClick={() => alternaTipo(t)}>
-              {t} · {nomeTipo(t)}
-            </Opcao>
-          ))}
-        </Grupo>
-
-        <Grupo titulo="Período">
-          {PERIODOS.map(([id, rotulo]) => (
-            <Opcao key={id} radio marcado={rascunho.periodo === id} onClick={() => muda({ periodo: id })}>
-              {rotulo}
-            </Opcao>
-          ))}
-          {rascunho.periodo === "personalizado" && (
-            <div className={f.datas}>
-              <label>
-                De
-                <input type="date" value={rascunho.de ?? ""} onChange={(e) => muda({ de: e.target.value || null })} />
-              </label>
-              <label>
-                Até
-                <input type="date" value={rascunho.ate ?? ""} onChange={(e) => muda({ ate: e.target.value || null })} />
-              </label>
-            </div>
-          )}
-        </Grupo>
-
-        <Grupo titulo="Filial">
-          <Opcao radio marcado={rascunho.filial === null} onClick={() => muda({ filial: null })}>
-            Todas
-          </Opcao>
-          {filiais.map((x) => (
-            <Opcao key={x} radio marcado={rascunho.filial === x} onClick={() => muda({ filial: x })}>
-              Filial {x.padStart(2, "0")}
-            </Opcao>
-          ))}
-          {opcoes === null && !erroOpcoes && <span className={f.carregando}>carregando…</span>}
-        </Grupo>
-
-        {supervisor && (
-          <>
-            <Grupo titulo="Situação do vendedor">
-              {SITUACOES.map(([id, rotulo]) => (
-                <Opcao key={id} radio marcado={rascunho.situacao === id} onClick={() => muda({ situacao: id })}>
-                  {rotulo}
-                </Opcao>
-              ))}
-            </Grupo>
-            <Busca titulo="Vendedor" lista={equipe} escolhido={rascunho.vendedor} onEscolher={(vendedor) => muda({ vendedor })} />
-          </>
+        {g.tipo && (
+          <Grupo titulo="Tipo de venda">
+            {tipos.map((t) => (
+              <Opcao key={t} marcado={rascunho.tipos.includes(t)} onClick={() => alternaTipo(t)}>
+                {t} · {nomeTipo(t)}
+              </Opcao>
+            ))}
+          </Grupo>
         )}
 
-        <Busca
-          titulo="Fornecedor"
-          lista={opcoes?.fornecedores ?? []}
-          escolhido={rascunho.fornecedor}
-          carregando={opcoes === null && !erroOpcoes}
-          onEscolher={(fornecedor) => muda({ fornecedor })}
-        />
+        {g.periodo && (
+          <Grupo titulo="Período">
+            {PERIODOS.map(([id, rotulo]) => (
+              <Opcao key={id} radio marcado={rascunho.periodo === id} onClick={() => muda({ periodo: id })}>
+                {rotulo}
+              </Opcao>
+            ))}
+            {rascunho.periodo === "personalizado" && (
+              <div className={f.datas}>
+                <label>
+                  De
+                  <input type="date" value={rascunho.de ?? ""} onChange={(e) => muda({ de: e.target.value || null })} />
+                </label>
+                <label>
+                  Até
+                  <input type="date" value={rascunho.ate ?? ""} onChange={(e) => muda({ ate: e.target.value || null })} />
+                </label>
+              </div>
+            )}
+          </Grupo>
+        )}
 
-        <Grupo titulo="Base da meta">
-          <span className={f.trava}>
-            <Lock size={12} aria-hidden="true" /> Pedidos enviados · definido pela empresa
-          </span>
-        </Grupo>
+        {g.vencimento && (
+          <Grupo titulo="Período (vencimento)">
+            {(Object.keys(NOME_VENCIMENTO) as Vencimento[]).map((id) => (
+              <Opcao key={id} radio marcado={rascunho.vencimento === id} onClick={() => muda({ vencimento: id })}>
+                {NOME_VENCIMENTO[id]}
+              </Opcao>
+            ))}
+          </Grupo>
+        )}
+
+        {g.filial && (
+          <Grupo titulo="Filial">
+            <Opcao radio marcado={rascunho.filial === null} onClick={() => muda({ filial: null })}>
+              Todas
+            </Opcao>
+            {filiais.map((x) => (
+              <Opcao key={x} radio marcado={rascunho.filial === x} onClick={() => muda({ filial: x })}>
+                Filial {x.padStart(2, "0")}
+              </Opcao>
+            ))}
+            {opcoes === null && !erroOpcoes && <span className={f.carregando}>carregando…</span>}
+          </Grupo>
+        )}
+
+        {g.situacao && (
+          <Grupo titulo="Situação do vendedor">
+            {SITUACOES.map(([id, rotulo]) => (
+              <Opcao key={id} radio marcado={rascunho.situacao === id} onClick={() => muda({ situacao: id })}>
+                {rotulo}
+              </Opcao>
+            ))}
+          </Grupo>
+        )}
+        {g.vendedor && <Busca titulo="Vendedor" lista={equipe} escolhido={rascunho.vendedor} onEscolher={(vendedor) => muda({ vendedor })} />}
+
+        {g.fornecedor && (
+          <Busca
+            titulo="Fornecedor"
+            lista={opcoes?.fornecedores ?? []}
+            escolhido={rascunho.fornecedor}
+            carregando={opcoes === null && !erroOpcoes}
+            onEscolher={(fornecedor) => muda({ fornecedor })}
+          />
+        )}
+
+        {g.base && (
+          <Grupo titulo="Base da meta">
+            <span className={f.trava}>
+              <Lock size={12} aria-hidden="true" /> Pedidos enviados · definido pela empresa
+            </span>
+          </Grupo>
+        )}
 
         {erroOpcoes && <p className={f.aviso}>Não deu para carregar filiais e fornecedores: {erroOpcoes}</p>}
         {aviso && <p className={f.aviso}>{aviso}</p>}
@@ -263,7 +298,11 @@ function Busca({
               ))}
             </div>
           )}
-          {termo && achados.length === 0 && !carregando && <span className={f.carregando}>Nenhum {titulo.toLowerCase()} com “{texto.trim()}”.</span>}
+          {termo && achados.length === 0 && !carregando && (
+            <span className={f.carregando}>
+              Nenhum {titulo.toLowerCase()} com “{texto.trim()}”.
+            </span>
+          )}
         </>
       )}
     </fieldset>

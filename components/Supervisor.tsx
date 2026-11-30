@@ -174,15 +174,15 @@ export default function Supervisor({ aba, toques, nome, onAba }: Props) {
           key={toques}
           nome={nome}
           equipe={equipe.vendedores.map((x) => ({ cod: x.codusur, nome: x.nome }))}
-          situacaoInicial={filtroMeta}
+          situacaoInicial={filtroMeta === "todos" ? undefined : filtroMeta}
           onVendedor={abrirVendedor}
         />
       ) : aba === "clientes" ? (
-        <ListaClientes e={equipe} onVendedor={abrirVendedor} />
+        <ListaClientes key={toques} e={equipe} nome={nome} onVendedor={abrirVendedor} />
       ) : aba === "pedidos" ? (
-        <ListaPedidos e={equipe} onVendedor={abrirVendedor} />
+        <ListaPedidos key={toques} e={equipe} nome={nome} onVendedor={abrirVendedor} />
       ) : aba === "titulos" ? (
-        <ListaTitulos e={equipe} onVendedor={abrirVendedor} />
+        <ListaTitulos key={toques} e={equipe} nome={nome} onVendedor={abrirVendedor} />
       ) : (
         <CapaSupervisor e={equipe} nome={nome} onIr={irDaCapa} />
       )}

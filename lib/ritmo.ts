@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 
 export type Periodo = "ontem" | "hoje" | "anterior" | "personalizado";
 export type Situacao = "todos" | "abaixo" | "batendo";
+export type Vencimento = "todos" | "mes" | "anterior"; // tela Títulos: todos os vencidos / venceram neste mês / no mês passado
 export type Escolha = { cod: number; nome: string };
 
 export type FiltrosRitmo = {
@@ -15,6 +16,7 @@ export type FiltrosRitmo = {
   fornecedor: Escolha | null;
   vendedor: Escolha | null; // supervisor: um vendedor só
   situacao: Situacao; // supervisor: quem mostrar na tabela
+  vencimento: Vencimento; // supervisor, tela Títulos
 };
 
 export const FILTROS_PADRAO: FiltrosRitmo = {
@@ -26,6 +28,7 @@ export const FILTROS_PADRAO: FiltrosRitmo = {
   fornecedor: null,
   vendedor: null,
   situacao: "todos",
+  vencimento: "todos",
 };
 
 export type LinhaRitmo = {
@@ -93,11 +96,26 @@ async function chamar<T>(corpo: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+// Telas do supervisor: Clientes, Pedidos e Títulos com os mesmos filtros
+export type Acao = "ritmo" | "clientes" | "pedidos" | "titulos";
+export type Compras = { hoje: string; meses: number; compras: { codusur: number; codcli: number; ultima: string | null; media: number }[] };
+export type Abertos = {
+  hoje: string;
+  periodo: Ritmo["periodo"];
+  pedidos: { codusur: number; numped: number; codcli: number | null; cliente: string | null; data: string; posicao: string; valor: number }[];
+};
+export type Vencidos = { hoje: string; titulos: { codusur: number; codcli: number; cliente: string | null; vencimento: string; valor: number; quantidade: number }[] };
+
 export function buscarRitmo(f: FiltrosRitmo, codusur?: number): Promise<Ritmo> {
-  return chamar<Ritmo>({
-    acao: "ritmo",
+  return buscarBI<Ritmo>("ritmo", f, codusur);
+}
+
+export function buscarBI<T>(acao: Acao, f: FiltrosRitmo, codusur?: number): Promise<T> {
+  return chamar<T>({
+    acao,
     codusur,
     filtros: {
+      vencimento: f.vencimento,
       tipos: f.tipos,
       periodo: f.periodo,
       de: f.de,
@@ -145,16 +163,30 @@ export function nomePeriodo(f: Pick<FiltrosRitmo, "periodo" | "de" | "ate">): st
 }
 
 // O que aparece na faixa "Filtros:" abaixo do título
-export function chipsDosFiltros(f: FiltrosRitmo, { supervisor = false, base = true } = {}): string[] {
+export const NOME_VENCIMENTO: Record<Vencimento, string> = { todos: "Todos os vencidos", mes: "Venceram neste mês", anterior: "Venceram no mês passado" };
+
+// Quais filtros cada tela usa
+export type Grupos = { tipo: boolean; periodo: boolean; filial: boolean; situacao: boolean; vendedor: boolean; fornecedor: boolean; base: boolean; vencimento: boolean };
+export const GRUPOS_TELA: Record<"meta" | "equipe" | "clientes" | "pedidos" | "titulos", Grupos> = {
+  meta: { tipo: true, periodo: true, filial: true, situacao: false, vendedor: false, fornecedor: true, base: true, vencimento: false },
+  equipe: { tipo: true, periodo: true, filial: true, situacao: true, vendedor: true, fornecedor: true, base: true, vencimento: false },
+  clientes: { tipo: true, periodo: false, filial: true, situacao: true, vendedor: true, fornecedor: true, base: false, vencimento: false },
+  pedidos: { tipo: true, periodo: true, filial: true, situacao: true, vendedor: true, fornecedor: true, base: false, vencimento: false },
+  titulos: { tipo: false, periodo: false, filial: true, situacao: true, vendedor: true, fornecedor: false, base: false, vencimento: true },
+};
+
+export function chipsDosFiltros(f: FiltrosRitmo, { supervisor = false, base = true, grupos }: { supervisor?: boolean; base?: boolean; grupos?: Grupos } = {}): string[] {
+  const g: Grupos = grupos ?? { ...GRUPOS_TELA.equipe, situacao: supervisor, vendedor: supervisor, base };
   return [
-    `Tipo de venda: ${f.tipos.join(", ") || "nenhum"}`,
-    nomePeriodo(f),
-    f.filial ? `Filial ${f.filial.padStart(2, "0")}` : "Todas",
-    supervisor && f.situacao === "abaixo" ? "Abaixo do ritmo" : null,
-    supervisor && f.situacao === "batendo" ? "Batendo" : null,
-    supervisor && f.vendedor ? `Vendedor: ${f.vendedor.nome}` : null,
-    f.fornecedor ? `Fornecedor: ${f.fornecedor.nome}` : null,
-    base ? "Pedidos enviados" : null,
+    g.tipo ? `Tipo de venda: ${f.tipos.join(", ") || "nenhum"}` : null,
+    g.periodo ? nomePeriodo(f) : null,
+    g.vencimento ? NOME_VENCIMENTO[f.vencimento] : null,
+    g.filial ? (f.filial ? `Filial ${f.filial.padStart(2, "0")}` : "Todas") : null,
+    g.situacao && f.situacao === "abaixo" ? "Abaixo do ritmo" : null,
+    g.situacao && f.situacao === "batendo" ? "Batendo" : null,
+    g.vendedor && f.vendedor ? `Vendedor: ${f.vendedor.nome}` : null,
+    g.fornecedor && f.fornecedor ? `Fornecedor: ${f.fornecedor.nome}` : null,
+    g.base ? "Pedidos enviados" : null,
   ].filter(Boolean) as string[];
 }
 

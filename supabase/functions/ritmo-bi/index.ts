@@ -8,6 +8,7 @@
 //
 // POST { acao: "ritmo", filtros, codusur? }   -> indicadores por vendedor + venda/meta por dia
 // POST { acao: "opcoes", codusur? }           -> filiais, tipos de venda e fornecedores para o painel
+// POST { acao: "clientes" | "pedidos" | "titulos", filtros } -> telas do supervisor com os mesmos filtros
 //   codusur: o supervisor vendo as telas de um vendedor da equipe.
 //
 // Quem pode: vendedor (só ele) e supervisor (só a equipe dele). Confere o login a cada chamada.
@@ -149,7 +150,8 @@ export function limparFiltros(bruto) {
   const filial = f.filial !== null && f.filial !== undefined && /^\d{1,4}$/.test(String(f.filial)) ? String(Number(f.filial)) : null;
   const fornecedor = Number.isInteger(Number(f.fornecedor)) && Number(f.fornecedor) > 0 ? Number(f.fornecedor) : null;
   const vendedores = inteiros(f.vendedores);
-  return { tipos: tipos.length ? tipos.sort((a, b) => a - b) : [1, 5], periodo, de, ate, filial, fornecedor, vendedores };
+  const vencimento = ["todos", "mes", "anterior"].includes(f.vencimento) ? f.vencimento : "todos";
+  return { tipos: tipos.length ? tipos.sort((a, b) => a - b) : [1, 5], periodo, de, ate, filial, fornecedor, vendedores, vencimento };
 }
 
 // Datas do período escolhido.
@@ -247,6 +249,111 @@ ADDCOLUMNS(
   "meta", VAR d = [Date] RETURN CALCULATE(SUM(${M}[VLVENDAPREV]), ${meta}),
   "real", VAR d = [Date] RETURN CALCULATE(SUMX(${P}, ${P}[QT] * ${P}[PRUNIT]), ${ped})
 )`;
+}
+
+// ---- Telas do supervisor (Clientes, Pedidos e Títulos) com os mesmos filtros
+
+// Clientes sem compra: última compra e total dos 6 meses cheios de cada cliente, COM o vendedor
+export function consultaCompras(rcas, f, hoje) {
+  const filtros = [
+    `${P}[CODUSUR] IN {${rcas.join(", ")}}`,
+    `${P}[DATA] >= ${dataDax(inicioMes(hoje, 6))}`,
+    `${P}[POSICAO] <> "C"`,
+    `${P}[CONDVENDA] IN {${f.tipos.join(", ")}}`,
+    f.filial ? `${P}[CODFILIAL] = "${f.filial}"` : null,
+    f.fornecedor ? `${P}[CODFORNEC] = ${f.fornecedor}` : null,
+  ].filter(Boolean);
+  return `EVALUATE
+SUMMARIZECOLUMNS(${P}[CODUSUR], ${P}[CODCLI],
+  FILTER(${P}, ${filtros.join(" && ")}),
+  "ultima", MAX(${P}[DATA]),
+  "cheios", CALCULATE(SUMX(${P}, ${P}[QT] * ${P}[PRUNIT]), KEEPFILTERS(${P}[DATA] < ${dataDax(inicioMes(hoje))})))`;
+}
+
+// Pedidos da equipe: pedidos ainda não faturados (posição diferente de F) no período
+export function consultaAbertos(rcas, f, p) {
+  const filtros = [
+    `${P}[CODUSUR] IN {${rcas.join(", ")}}`,
+    `${P}[DATA] >= ${dataDax(p.ini)} && ${P}[DATA] <= ${dataDax(p.fim)}`,
+    `${P}[POSICAO] <> "F" && ${P}[POSICAO] <> "C"`,
+    `${P}[CONDVENDA] IN {${f.tipos.join(", ")}}`,
+    f.filial ? `${P}[CODFILIAL] = "${f.filial}"` : null,
+    f.fornecedor ? `${P}[CODFORNEC] = ${f.fornecedor}` : null,
+  ].filter(Boolean);
+  return `EVALUATE
+SUMMARIZECOLUMNS(${P}[CODUSUR], ${P}[NUMPED], ${P}[CODCLI], ${P}[CLIENTE], ${P}[POSICAO],
+  FILTER(${P}, ${filtros.join(" && ")}),
+  "valor", SUMX(${P}, ${P}[QT] * ${P}[PRUNIT]), "data", MIN(${P}[DATA]))`;
+}
+
+// Títulos vencidos (sem pagamento). "vencimento": todos / venceram neste mês / no mês passado
+export function consultaVencidos(rcas, f, hoje) {
+  const desde = f.vencimento === "mes" ? inicioMes(hoje) : f.vencimento === "anterior" ? inicioMes(hoje, 1) : null;
+  const antes = f.vencimento === "anterior" ? inicioMes(hoje) : hoje;
+  const filtros = [
+    `${T}[CODUSUR] IN {${rcas.join(", ")}}`,
+    `ISBLANK(${T}[DTPAG])`,
+    `${T}[DTVENC] < ${dataDax(antes)}`,
+    desde ? `${T}[DTVENC] >= ${dataDax(desde)}` : null,
+    f.filial ? `${T}[CODFILIAL] = "${f.filial}"` : null,
+  ].filter(Boolean);
+  return `EVALUATE
+SUMMARIZECOLUMNS(${T}[CODUSUR], ${T}[CODCLI], ${T}[CLIENTE], ${T}[DTVENC],
+  FILTER(${T}, ${filtros.join(" && ")}),
+  "valor", SUM(${T}[VALOR]), "titulos", COUNTROWS(${T}))`;
+}
+
+const GRAVIDADE = { B: 5, P: 4, L: 3, M: 2 }; // pedido com linhas em posições diferentes: vale a mais grave
+
+export function montarCompras(linhas, hoje) {
+  return {
+    hoje,
+    meses: 6,
+    compras: linhas
+      .filter((l) => Number.isInteger(l.CODUSUR) && Number.isInteger(l.CODCLI))
+      .map((l) => ({ codusur: l.CODUSUR, codcli: l.CODCLI, ultima: soDia(l.ultima), media: r2(num(l.cheios) / 6) })),
+  };
+}
+
+export function montarAbertos(linhas, p, hoje) {
+  const porPedido = new Map();
+  for (const l of linhas) {
+    if (!Number.isInteger(l.CODUSUR) || l.NUMPED === null || l.NUMPED === undefined) continue;
+    const chave = `${l.NUMPED}|${l.CODUSUR}`;
+    const posicao = String(l.POSICAO ?? "").trim().toUpperCase() || "?";
+    const x = porPedido.get(chave);
+    if (!x) {
+      porPedido.set(chave, {
+        codusur: l.CODUSUR,
+        numped: l.NUMPED,
+        codcli: l.CODCLI ?? null,
+        cliente: l.CLIENTE ? String(l.CLIENTE).trim() : null,
+        data: soDia(l.data),
+        posicao,
+        valor: num(l.valor),
+      });
+    } else {
+      x.valor += num(l.valor);
+      if ((GRAVIDADE[posicao] ?? 0) > (GRAVIDADE[x.posicao] ?? 0)) x.posicao = posicao;
+    }
+  }
+  return { hoje, periodo: p, pedidos: [...porPedido.values()].map((x) => ({ ...x, valor: r2(x.valor) })) };
+}
+
+export function montarVencidos(linhas, hoje) {
+  return {
+    hoje,
+    titulos: linhas
+      .filter((l) => Number.isInteger(l.CODUSUR) && Number.isInteger(l.CODCLI) && l.DTVENC)
+      .map((l) => ({
+        codusur: l.CODUSUR,
+        codcli: l.CODCLI,
+        cliente: l.CLIENTE ? String(l.CLIENTE).trim() : null,
+        vencimento: soDia(l.DTVENC),
+        valor: r2(num(l.valor)),
+        quantidade: num(l.titulos),
+      })),
+  };
 }
 
 // Opções do painel de filtros (do que esses vendedores venderam nos últimos 90 dias)
@@ -424,7 +531,7 @@ export async function responder(envOriginal, http, { authorization, corpo, agora
     if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Faltam SUPABASE_URL e a chave secreta do Supabase.");
     if (!env.PBI_TENANT_ID || !env.PBI_CLIENT_ID || !env.PBI_CLIENT_SECRET) throw new Error("Faltam os segredos PBI_* do Power BI.");
     const acao = corpo?.acao;
-    if (acao !== "ritmo" && acao !== "opcoes") throw new ErroDoUsuario("Ação desconhecida.");
+    if (!["ritmo", "opcoes", "clientes", "pedidos", "titulos"].includes(acao)) throw new ErroDoUsuario("Ação desconhecida.");
 
     const quem = await quemChamou(env, http, authorization);
     let rcas = quem.rcas.map((r) => r.codusur).filter(Number.isInteger);
@@ -457,6 +564,17 @@ export async function responder(envOriginal, http, { authorization, corpo, agora
     const chave = await chaveDoCache({ v: VERSAO, acao, rcas, f, hoje });
     const guardado = await lerCache(env, http, chave, agora);
     if (guardado) return { status: 200, json: guardado };
+
+    if (acao !== "ritmo") {
+      const resposta =
+        acao === "clientes"
+          ? montarCompras(await powerBi(env, http, consultaCompras(rcas, f, hoje)), hoje)
+          : acao === "pedidos"
+            ? montarAbertos(await powerBi(env, http, consultaAbertos(rcas, f, p)), p, hoje)
+            : montarVencidos(await powerBi(env, http, consultaVencidos(rcas, f, hoje)), hoje);
+      await gravarCache(env, http, chave, resposta, agora);
+      return { status: 200, json: resposta };
+    }
 
     const [linhasV, linhasD, carteiras] = await Promise.all([
       powerBi(env, http, consultaVendedores(rcas, f, p)),
