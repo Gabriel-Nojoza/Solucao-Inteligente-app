@@ -641,6 +641,16 @@ alter table public.fca_pedidos          enable row level security;
 alter table public.fca_produtos_parados enable row level security;
 
 revoke all on public.fca_pedidos, public.fca_produtos_parados from anon, authenticated;
+
+-- Robô "ritmo-bi": resposta do Power BI guardada por 10 minutos (só o robô lê e grava)
+create table if not exists public.fca_ritmo_cache (
+  chave     text primary key,
+  resposta  jsonb not null,
+  criado_em timestamptz not null default now()
+);
+create index if not exists fca_ritmo_cache_criado_em on public.fca_ritmo_cache (criado_em);
+alter table public.fca_ritmo_cache enable row level security;
+revoke all on public.fca_ritmo_cache from anon, authenticated;
 grant select on public.fca_pedidos, public.fca_produtos_parados to authenticated;
 
 drop policy if exists "ver pedidos" on public.fca_pedidos;

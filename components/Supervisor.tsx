@@ -167,7 +167,13 @@ export default function Supervisor({ aba, toques, nome, onAba }: Props) {
   return (
     <div className={s.marinho}>
       {aba === "equipe" ? (
-        <ListaMeta e={equipe} filtro={filtroMeta} onFiltro={setFiltroMeta} onVendedor={abrirVendedor} />
+        <ListaMeta
+          key={toques}
+          nome={nome}
+          equipe={equipe.vendedores.map((x) => ({ cod: x.codusur, nome: x.nome }))}
+          situacaoInicial={filtroMeta}
+          onVendedor={abrirVendedor}
+        />
       ) : aba === "clientes" ? (
         <ListaClientes e={equipe} onVendedor={abrirVendedor} />
       ) : aba === "pedidos" ? (
@@ -284,7 +290,7 @@ function CapaSupervisor({ e, nome, onIr }: { e: Equipe; nome: string; onIr: (aba
           <span>{e.meta > 0 ? `${reais(e.realizado)} de ${reais(e.meta)}` : `Sem meta cadastrada · vendido ${reais(e.realizado)}`}</span>
           {e.meta > 0 && e.diasPassados > 0 && (
             <span>
-              Projeção <b>{pct((e.projecao / e.meta) * 100)}</b>
+              Tendência <b>{pct((e.projecao / e.meta) * 100)}</b>
             </span>
           )}
         </span>

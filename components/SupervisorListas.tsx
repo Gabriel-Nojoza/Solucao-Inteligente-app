@@ -4,15 +4,20 @@
 // Tocar no vendedor abre o raio-x dele.
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { COR_SITUACAO, juntarNomes, milhar, parados, quandoAtualizou, ranking, resumoVencido, situacao, type Equipe } from "@/lib/supervisor";
+import { AreaAzul, CabecalhoRitmo, FaixaPeriodo } from "./AreaRitmo";
+import Esqueleto from "./Esqueleto";
+import { FaixaFiltros, PainelFiltros } from "./Filtros";
+import { useRitmo } from "./useRitmo";
+import { chipsDosFiltros, inteiro, porcento, type Escolha, type LinhaRitmo } from "@/lib/ritmo";
+import { juntarNomes, milhar, nomeProprio, parados, primeiroNome, quandoAtualizou, resumoVencido, situacao, type Equipe } from "@/lib/supervisor";
 import { pct, plural, reais, reaisCent } from "@/lib/telas";
 import v from "./vendedor.module.css";
 import s from "./supervisor.module.css";
+import r from "./ritmo.module.css";
 
 export type FiltroMeta = "todos" | "abaixo" | "batendo";
 type Base = { e: Equipe; onVendedor: (codusur: number) => void };
 
-const SELO: Record<string, string> = { batendo: v.seloVerde, ritmo: s.seloRitmo, abaixo: v.seloLaranja, longe: v.seloVermelho };
 const atualizado = (e: Equipe) => (e.atualizado ? `atualizado ${quandoAtualizou(e.atualizado).texto}` : "");
 const nomeMes = () => {
   const m = new Date().toLocaleDateString("pt-BR", { month: "long" });
@@ -20,109 +25,201 @@ const nomeMes = () => {
 };
 
 // ---------------------------------------------------------------- 1. Meta por vendedor
-export function ListaMeta({ e, filtro, onFiltro, onVendedor }: Base & { filtro: FiltroMeta; onFiltro: (f: FiltroMeta) => void }) {
-  const rank = ranking(e);
-  const ritmo = e.ritmo * 100;
-  const batendo = rank.filter((x) => x.pct >= 100);
-  const noRitmo = rank.filter((x) => x.pct < 100 && x.pct >= ritmo);
-  const abaixo = rank.filter((x) => x.pct < ritmo);
-  const lista = filtro === "abaixo" ? abaixo : filtro === "batendo" ? batendo : rank;
-  const semMeta = e.vendedores.filter((x) => !x.temMeta);
+// Área azul com os indicadores da equipe + a tabela da tela de Ritmo do BI, vendedor por vendedor
+// (rola para o lado com o nome fixo). O logo "BI ▾" abre os filtros. Dados: robô ritmo-bi.
+const COR_PILULA: Record<string, string> = { batendo: r.pVerde, ritmo: r.pAzul, abaixo: r.pLaranja, longe: r.pVermelho };
+const casa1 = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+export function ListaMeta({
+  nome,
+  equipe,
+  situacaoInicial,
+  onVendedor,
+}: {
+  nome: string;
+  equipe: Escolha[];
+  situacaoInicial?: FiltroMeta;
+  onVendedor: (codusur: number) => void;
+}) {
+  const { filtros, aplicar, dados, erro, carregando, painel, abrir, fechar, opcoes, erroOpcoes, tentarDeNovo } = useRitmo("equipe", undefined, situacaoInicial);
+  const quem = `Equipe ${nome ? `de ${primeiroNome(nome)}` : ""}`.trim();
+  const chips = chipsDosFiltros(filtros, { supervisor: true });
+  const painelFiltros = (
+    <PainelFiltros
+      aberto={painel}
+      valor={filtros}
+      opcoes={opcoes}
+      erroOpcoes={erroOpcoes}
+      supervisor
+      equipe={equipe}
+      onAplicar={aplicar}
+      onFechar={fechar}
+    />
+  );
+
+  if (!dados) {
+    return (
+      <section className={v.tela}>
+        <CabecalhoRitmo titulo="Meta por vendedor" quem={quem} atualizado={null} onFiltros={abrir} />
+        <FaixaFiltros chips={chips} onClick={abrir} />
+        {erro ? (
+          <div className={r.erro}>
+            {erro}
+            <button type="button" onClick={tentarDeNovo}>
+              Tentar de novo
+            </button>
+          </div>
+        ) : (
+          <>
+            <Esqueleto linhas={1} altura={46} />
+            <Esqueleto linhas={1} altura={340} />
+            <Esqueleto linhas={1} altura={260} />
+          </>
+        )}
+        {painelFiltros}
+      </section>
+    );
+  }
+
+  const p = dados.periodo;
+  const ritmo = p.diasRestantes > 0 ? p.ritmo : 1;
+  const comMeta = dados.vendedores.filter((x) => x.pct !== null);
+  const sit = (x: LinhaRitmo) => situacao(x.pct ?? 0, ritmo);
+  const batendo = comMeta.filter((x) => sit(x) === "batendo");
+  const noRitmo = comMeta.filter((x) => sit(x) === "ritmo");
+  const abaixo = comMeta.filter((x) => sit(x) === "abaixo" || sit(x) === "longe");
+  const linhas =
+    filtros.situacao === "abaixo" ? abaixo : filtros.situacao === "batendo" ? batendo : dados.vendedores;
+  const t = dados.total;
+  const mes = new Date(`${p.mesIni}T12:00:00`).toLocaleDateString("pt-BR", { month: "long" });
+  const titulo = p.mesIni.slice(0, 7) === p.mesFim.slice(0, 7) ? `Meta da equipe · ${mes}` : "Meta da equipe · período";
+  const trocaSituacao = (s: FiltroMeta) => aplicar({ ...filtros, situacao: filtros.situacao === s ? "todos" : s });
+  const abrirLinha = (codusur: number) => (ev: React.KeyboardEvent) => {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      onVendedor(codusur);
+    }
+  };
 
   return (
     <section className={v.tela}>
-      <div className={s.topo}>
-        <h1>Meta por vendedor</h1>
-        <p>
-          {e.diasUteis > 0 ? `${e.diasPassados} de ${e.diasUteis} dias úteis` : "Sem dias úteis com meta"}
-          {e.atualizado && ` · ${atualizado(e)}`}
-        </p>
-      </div>
-
-      <div className={s.kpi3}>
-        <div className={s.kpi}>
-          <span>Batendo</span>
-          <strong style={{ color: "var(--verde)" }}>
-            {batendo.length} de {rank.length}
-          </strong>
-          <small>≥ 100%</small>
-        </div>
-        <div className={s.kpi}>
-          <span>No ritmo</span>
-          <strong style={{ color: "#1d4ed8" }}>{noRitmo.length}</strong>
-          <small>{ritmo > 0 && ritmo < 100 ? `${pct(ritmo)} a 99%` : "–"}</small>
-        </div>
-        <div className={s.kpi}>
-          <span>Abaixo</span>
-          <strong style={{ color: "var(--perigo)" }}>{abaixo.length}</strong>
-          <small>{abaixo.length ? "precisam de ajuda" : "ninguém"}</small>
-        </div>
-      </div>
-
-      <div className={v.chips} role="group" aria-label="Quem mostrar">
-        {(
-          [
-            ["todos", "Todos"],
-            ["abaixo", "Abaixo do ritmo"],
-            ["batendo", "Batendo"],
-          ] as [FiltroMeta, string][]
-        ).map(([id, rotulo]) => (
-          <button key={id} type="button" className={id === filtro ? v.chipAtivo : v.chip} aria-pressed={id === filtro} onClick={() => onFiltro(id)}>
-            {rotulo}
+      <CabecalhoRitmo titulo="Meta por vendedor" quem={quem} atualizado={dados.atualizado} onFiltros={abrir} />
+      <FaixaFiltros chips={chips} onClick={abrir} />
+      {erro && (
+        <div className={r.erro}>
+          {erro}
+          <button type="button" onClick={tentarDeNovo}>
+            Tentar de novo
           </button>
-        ))}
-      </div>
-
-      <div className={s.ordenar}>
-        <span>
-          Ordenar: <b>% da meta</b>
-        </span>
-        {ritmo > 0 && ritmo < 100 && <span>┃ ritmo de hoje: {pct(ritmo)}</span>}
-      </div>
-
-      {lista.length === 0 ? (
-        <div className={s.semAvisos}>
-          <Check size={18} /> {filtro === "abaixo" ? "Ninguém abaixo do ritmo." : filtro === "batendo" ? "Ninguém bateu a meta ainda." : "Nenhum vendedor com meta no mês."}
         </div>
-      ) : (
-        <ul className={s.lista}>
-          {lista.map((x) => {
-            const sit = situacao(x.pct, e.ritmo);
-            const falta = x.meta - x.realizado;
-            return (
-              <li key={x.codusur}>
-                <button type="button" className={s.linha} onClick={() => onVendedor(x.codusur)}>
-                  <span className={s.cima}>
-                    <span className={s.nm}>
-                      {rank.indexOf(x) + 1}. {x.nome}
-                    </span>
-                    <span className={SELO[sit]}>{pct(x.pct)}</span>
-                  </span>
-                  <span className={s.trilho} aria-hidden="true">
-                    <i style={{ width: `${Math.min(100, x.pct)}%`, background: COR_SITUACAO[sit] }} />
-                    {ritmo > 0 && ritmo < 100 && <b style={{ left: `${ritmo}%` }} />}
-                  </span>
-                  <span className={s.baixo}>
-                    <span>
-                      {milhar(x.realizado)} de {milhar(x.meta)}
-                    </span>
-                    <span>
-                      posit. {x.positivados}/{x.clientes}
-                    </span>
-                    <span>falta {falta > 0 ? milhar(falta) : "—"}</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
       )}
 
-      {semMeta.length > 0 && filtro === "todos" && (
-        <p className={s.rodape}>
-          Sem meta cadastrada: {semMeta.map((x) => x.nome).join(", ")}
-        </p>
-      )}
+      <div className={carregando ? r.recalculando : undefined} aria-busy={carregando}>
+        <div className={v.tela} style={{ padding: 0 }}>
+          <FaixaPeriodo dados={dados} filtros={filtros} />
+          <AreaAzul dados={dados} titulo={titulo} equipe />
+
+          <div className={r.kpi3}>
+            <button type="button" aria-pressed={filtros.situacao === "batendo"} onClick={() => trocaSituacao("batendo")}>
+              <span>Batendo</span>
+              <strong style={{ color: "var(--verde)" }}>
+                {batendo.length} de {comMeta.length}
+              </strong>
+              <small>≥ 100%</small>
+            </button>
+            <div>
+              <span>No ritmo</span>
+              <strong style={{ color: "#1d4ed8" }}>{noRitmo.length}</strong>
+              <small>{ritmo < 1 ? `${pct(ritmo * 100)} a 99%` : "–"}</small>
+            </div>
+            <button type="button" aria-pressed={filtros.situacao === "abaixo"} onClick={() => trocaSituacao("abaixo")}>
+              <span>Abaixo</span>
+              <strong style={{ color: "var(--perigo)" }}>{abaixo.length}</strong>
+              <small>{abaixo.length ? "precisam de ajuda" : "ninguém"}</small>
+            </button>
+          </div>
+
+          <div className={r.tituloTabela}>
+            <span>
+              <b>Vendedores</b> · ordenado por %
+              {filtros.situacao !== "todos" && ` · só ${filtros.situacao === "abaixo" ? "abaixo do ritmo" : "batendo"}`}
+            </span>
+            <span>arraste para o lado →</span>
+          </div>
+
+          {linhas.length === 0 ? (
+            <div className={s.semAvisos}>
+              <Check size={18} /> {filtros.situacao === "abaixo" ? "Ninguém abaixo do ritmo." : filtros.situacao === "batendo" ? "Ninguém bateu a meta ainda." : "Nenhum vendedor com venda no período."}
+            </div>
+          ) : (
+            <div className={r.tabelaCaixa} tabIndex={0} aria-label="Tabela de vendedores. Role para o lado para ver mais colunas.">
+              <table className={r.tabela}>
+                <thead>
+                  <tr>
+                    {["Vendedor", "Meta", "Ped. env.", "Faturado", "Em aberto", "Fat+Abe", "Saldo", "Diária", "%", "Desc.", "Cad.", "PMR", "Clientes", "Pedidos", "Mix", "Vd méd."].map((c, i) => (
+                      <th key={c} className={i === 0 ? r.fixo : undefined} scope="col">
+                        {c}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {linhas.map((x) => {
+                    const pos = comMeta.indexOf(x);
+                    return (
+                      <tr key={x.codusur} className={r.link} tabIndex={0} onClick={() => onVendedor(x.codusur)} onKeyDown={abrirLinha(x.codusur)}>
+                        <td className={r.fixo} title={nomeProprio(x.nome)}>
+                          {pos >= 0 ? `${pos + 1}. ` : ""}
+                          {nomeProprio(x.nome).split(" ").slice(0, 2).join(" ")} ›
+                        </td>
+                        <td>{x.meta > 0 ? inteiro(x.meta) : "—"}</td>
+                        <td>{inteiro(x.ped)}</td>
+                        <td>{inteiro(x.fat)}</td>
+                        <td>{inteiro(x.aberto)}</td>
+                        <td>
+                          <b>{inteiro(x.fatAberto)}</b>
+                        </td>
+                        <td className={x.saldo > 0 ? r.neg : undefined}>{x.meta > 0 ? inteiro(x.saldo) : "—"}</td>
+                        <td>{x.meta > 0 && x.diaria !== null ? inteiro(x.diaria) : "—"}</td>
+                        <td>{x.pct === null ? "sem meta" : <span className={`${r.p} ${COR_PILULA[sit(x)]}`}>{porcento(x.pct)}</span>}</td>
+                        <td>{x.desconto === null ? "–" : `${casa1(x.desconto)}%`}</td>
+                        <td>{inteiro(x.cadastros)}</td>
+                        <td>{x.pmr === null ? "–" : casa1(x.pmr)}</td>
+                        <td>{inteiro(x.clientes)}</td>
+                        <td>{inteiro(x.pedidos)}</td>
+                        <td>{inteiro(x.mix)}</td>
+                        <td>{inteiro(x.vendaMedia)}</td>
+                      </tr>
+                    );
+                  })}
+                  {filtros.situacao === "todos" && (
+                    <tr className={r.total}>
+                      <td className={r.fixo}>Total equipe</td>
+                      <td>{inteiro(t.meta)}</td>
+                      <td>{inteiro(t.ped)}</td>
+                      <td>{inteiro(t.fat)}</td>
+                      <td>{inteiro(t.aberto)}</td>
+                      <td>{inteiro(t.fatAberto)}</td>
+                      <td className={t.saldo > 0 ? r.neg : undefined}>{inteiro(t.saldo)}</td>
+                      <td>{t.diaria !== null ? inteiro(t.diaria) : "—"}</td>
+                      <td>{t.pct === null ? "–" : <span className={`${r.p} ${COR_PILULA[situacao(t.pct, ritmo)]}`}>{porcento(t.pct)}</span>}</td>
+                      <td>{t.desconto === null ? "–" : `${casa1(t.desconto)}%`}</td>
+                      <td>{inteiro(t.cadastros)}</td>
+                      <td>{t.pmr === null ? "–" : casa1(t.pmr)}</td>
+                      <td>{inteiro(t.clientes)}</td>
+                      <td>{inteiro(t.pedidos)}</td>
+                      <td>{inteiro(t.mix)}</td>
+                      <td>{inteiro(t.vendaMedia)}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className={r.rodape}>Toque no vendedor para abrir o raio-x dele.</p>
+        </div>
+      </div>
+      {painelFiltros}
     </section>
   );
 }
