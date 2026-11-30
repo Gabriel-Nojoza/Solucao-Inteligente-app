@@ -287,7 +287,7 @@ export default function Capa({ papel, nome, codusur, equipe, onIr, somenteLeitur
             icone={<FileText size={20} />}
             cor="cinza"
             titulo="Pedidos em aberto"
-            texto={`${plural(soma("abertos"), "pedido", "pedidos")} · ${plural(bloqueados, "bloqueado", "bloqueados")}`}
+            texto={`${plural(Math.max(0, soma("abertos") - bloqueados), "em aberto", "em aberto")} · ${plural(bloqueados, "bloqueado", "bloqueados")}`}
             onClick={() => onIr("pedidos")}
           />
           <Cartao icone={<Contact size={20} />} cor="azul" titulo="Ficha do cliente" texto="compras, crédito e mix" onClick={() => onIr("ficha")} />

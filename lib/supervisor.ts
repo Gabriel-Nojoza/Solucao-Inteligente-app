@@ -84,7 +84,7 @@ export type Vendedor = {
   positivados: number;
   pedidosMes: Pedido[];
   pedidosAnt: Pedido[]; // mês passado até o mesmo dia
-  abertos: Pedido[]; // do mês, posição diferente de F
+  abertos: Pedido[]; // do mês, ainda não faturados e NÃO bloqueados (bloqueado fica à parte)
   bloqueados: Pedido[]; // do mês, posição B
   vencidos: Titulo[];
   carteira: Cliente[];
@@ -135,7 +135,7 @@ export function montarEquipe(d: DadosEquipe): Equipe {
         positivados: new Set(pedidosMes.map((p) => p.codcli).filter((c) => c !== null)).size,
         pedidosMes,
         pedidosAnt,
-        abertos: pedidosMes.filter((p) => p.posicao !== "F"),
+        abertos: pedidosMes.filter((p) => p.posicao !== "F" && p.posicao !== "B"),
         bloqueados: pedidosMes.filter((p) => p.posicao === "B"),
         vencidos: tit.get(r.codusur) ?? [],
         carteira,

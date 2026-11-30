@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { MessageCircle, Unlock } from "lucide-react";
 import { MARCA } from "@/lib/marca";
 import { buscarTudo, dataCurta, diasEntre, doVendedor, hojeISO, linkWhatsApp, numero, plural, reais, reaisCent } from "@/lib/telas";
+import { bate, CampoBusca } from "./CampoBusca";
 import Esqueleto from "./Esqueleto";
 import ModalPedido from "./ModalPedido";
 import v from "./vendedor.module.css";
@@ -40,15 +41,28 @@ export default function TelaTitulos({ onFicha, codusur }: { onFicha: (codcli: nu
   const [erro, setErro] = useState(false);
   const [filtro, setFiltro] = useState<Filtro>("vencidos");
   const [pedindo, setPedindo] = useState<Cliente | null>(null);
+  const [busca, setBusca] = useState("");
 
   useEffect(() => {
     Promise.all([
       buscarTudo<Titulo>("fca_titulos", "codcli, cliente, duplicata, prestacao, valor, vencimento, cobranca, numnota", "vencimento", doVendedor(codusur)),
-      buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, cidade, telefone, limite, em_aberto, credito, disponivel, bloqueado", "codcli", doVendedor(codusur)),
+      buscarTudo<Cliente>(
+        "fca_clientes",
+        "codcli, nome, fantasia, cidade, telefone, limite, em_aberto, credito, disponivel, bloqueado",
+        "codcli",
+        doVendedor(codusur),
+      ),
     ])
       .then(([t, c]) => {
         setTitulos(t.map((x) => ({ ...x, valor: Number(x.valor) })));
-        setClientes(new Map(c.map((x) => [x.codcli, { ...x, limite: Number(x.limite), em_aberto: Number(x.em_aberto), credito: Number(x.credito), disponivel: Number(x.disponivel) }])));
+        setClientes(
+          new Map(
+            c.map((x) => [
+              x.codcli,
+              { ...x, limite: Number(x.limite), em_aberto: Number(x.em_aberto), credito: Number(x.credito), disponivel: Number(x.disponivel) },
+            ]),
+          ),
+        );
       })
       .catch(() => {
         setErro(true);
@@ -79,6 +93,10 @@ export default function TelaTitulos({ onFicha, codusur }: { onFicha: (codcli: nu
   const grupos = new Map<number, Titulo[]>();
   for (const t of daLista) grupos.set(t.codcli, [...(grupos.get(t.codcli) ?? []), t]);
   const lista = [...grupos.entries()]
+    .filter(([codcli, ts]) => {
+      const c = clientes.get(codcli);
+      return bate(busca, [codcli], [c?.nome, c?.fantasia, c?.cidade, ts[0]?.cliente]);
+    })
     .map(([codcli, ts]) => ({ codcli, ts, vencido: soma(ts.filter((t) => t.vencimento < hoje)), total: soma(ts) }))
     .sort((a, b) => b.vencido - a.vencido || b.total - a.total);
 
@@ -137,8 +155,16 @@ export default function TelaTitulos({ onFicha, codusur }: { onFicha: (codcli: nu
         ))}
       </div>
 
+      <CampoBusca valor={busca} onMudar={setBusca} texto="Buscar por nome, código ou cidade" rotulo="Buscar cliente nos títulos" />
+
       {lista.length === 0 ? (
-        <p className={styles.vazio}>{filtro === "vencidos" ? "Nenhum título vencido. Carteira em dia!" : "Nenhum título aqui."}</p>
+        <p className={styles.vazio}>
+          {busca.trim()
+            ? `Nenhum cliente com “${busca.trim()}” aqui.`
+            : filtro === "vencidos"
+              ? "Nenhum título vencido. Carteira em dia!"
+              : "Nenhum título aqui."}
+        </p>
       ) : (
         <ul className={styles.lista}>
           {lista.map(({ codcli, ts, vencido }) => {
@@ -177,7 +203,11 @@ export default function TelaTitulos({ onFicha, codusur }: { onFicha: (codcli: nu
                         <div className={styles.direita}>
                           <b>{reaisCent(t.valor)}</b>
                           <span className={atraso > 90 ? v.seloVermelho : atraso > 0 ? v.seloLaranja : atraso === 0 ? v.seloLaranja : v.selo}>
-                            {atraso > 0 ? `${atraso} ${atraso === 1 ? "dia" : "dias"}` : atraso === 0 ? "hoje" : `em ${-atraso} ${atraso === -1 ? "dia" : "dias"}`}
+                            {atraso > 0
+                              ? `${atraso} ${atraso === 1 ? "dia" : "dias"}`
+                              : atraso === 0
+                                ? "hoje"
+                                : `em ${-atraso} ${atraso === -1 ? "dia" : "dias"}`}
                           </span>
                         </div>
                       </li>

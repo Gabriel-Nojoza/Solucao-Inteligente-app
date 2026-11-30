@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { AreaAzul, CabecalhoRitmo, FaixaPeriodo } from "./AreaRitmo";
+import { bate, CampoBusca } from "./CampoBusca";
 import Esqueleto from "./Esqueleto";
 import { FaixaFiltros, PainelFiltros } from "./Filtros";
 import { useRitmo } from "./useRitmo";
@@ -24,14 +25,13 @@ import {
   type Vencidos,
 } from "@/lib/ritmo";
 import { juntarNomes, milhar, nomeProprio, primeiroNome, resumoVencido, situacao, type Equipe, type Vendedor } from "@/lib/supervisor";
-import { diasEntre, pct, plural, reais, reaisCent } from "@/lib/telas";
+import { dataCurta, diasEntre, pct, plural, reais, reaisCent } from "@/lib/telas";
 import v from "./vendedor.module.css";
 import s from "./supervisor.module.css";
 import r from "./ritmo.module.css";
 
 export type FiltroMeta = "todos" | "abaixo" | "batendo";
 type Base = { e: Equipe; onVendedor: (codusur: number) => void };
-
 
 // ---------------------------------------------------------------- 1. Meta por vendedor
 // Área azul com os indicadores da equipe + a tabela da tela de Ritmo do BI, vendedor por vendedor
@@ -54,16 +54,7 @@ export function ListaMeta({
   const quem = `Equipe ${nome ? `de ${primeiroNome(nome)}` : ""}`.trim();
   const chips = chipsDosFiltros(filtros, { supervisor: true });
   const painelFiltros = (
-    <PainelFiltros
-      aberto={painel}
-      valor={filtros}
-      opcoes={opcoes}
-      erroOpcoes={erroOpcoes}
-      supervisor
-      equipe={equipe}
-      onAplicar={aplicar}
-      onFechar={fechar}
-    />
+    <PainelFiltros aberto={painel} valor={filtros} opcoes={opcoes} erroOpcoes={erroOpcoes} supervisor equipe={equipe} onAplicar={aplicar} onFechar={fechar} />
   );
 
   if (!dados) {
@@ -97,8 +88,7 @@ export function ListaMeta({
   const batendo = comMeta.filter((x) => sit(x) === "batendo");
   const noRitmo = comMeta.filter((x) => sit(x) === "ritmo");
   const abaixo = comMeta.filter((x) => sit(x) === "abaixo" || sit(x) === "longe");
-  const linhas =
-    filtros.situacao === "abaixo" ? abaixo : filtros.situacao === "batendo" ? batendo : dados.vendedores;
+  const linhas = filtros.situacao === "abaixo" ? abaixo : filtros.situacao === "batendo" ? batendo : dados.vendedores;
   const t = dados.total;
   const mes = new Date(`${p.mesIni}T12:00:00`).toLocaleDateString("pt-BR", { month: "long" });
   const titulo = p.mesIni.slice(0, 7) === p.mesFim.slice(0, 7) ? `Meta da equipe · ${mes}` : "Meta da equipe · período";
@@ -150,22 +140,43 @@ export function ListaMeta({
 
           <div className={r.tituloTabela}>
             <span>
-              <b>Vendedores</b> · ordenado por %
-              {filtros.situacao !== "todos" && ` · só ${filtros.situacao === "abaixo" ? "abaixo do ritmo" : "batendo"}`}
+              <b>Vendedores</b> · ordenado por %{filtros.situacao !== "todos" && ` · só ${filtros.situacao === "abaixo" ? "abaixo do ritmo" : "batendo"}`}
             </span>
             <span>arraste para o lado →</span>
           </div>
 
           {linhas.length === 0 ? (
             <div className={s.semAvisos}>
-              <Check size={18} /> {filtros.situacao === "abaixo" ? "Ninguém abaixo do ritmo." : filtros.situacao === "batendo" ? "Ninguém bateu a meta ainda." : "Nenhum vendedor com venda no período."}
+              <Check size={18} />{" "}
+              {filtros.situacao === "abaixo"
+                ? "Ninguém abaixo do ritmo."
+                : filtros.situacao === "batendo"
+                  ? "Ninguém bateu a meta ainda."
+                  : "Nenhum vendedor com venda no período."}
             </div>
           ) : (
             <div className={r.tabelaCaixa} tabIndex={0} aria-label="Tabela de vendedores. Role para o lado para ver mais colunas.">
               <table className={r.tabela}>
                 <thead>
                   <tr>
-                    {["Vendedor", "Meta", "Ped. env.", "Faturado", "Em aberto", "Fat+Abe", "Saldo", "Diária", "%", "Desc.", "Cad.", "PMR", "Clientes", "Pedidos", "Mix", "Vd méd."].map((c, i) => (
+                    {[
+                      "Vendedor",
+                      "Meta",
+                      "Ped. env.",
+                      "Faturado",
+                      "Em aberto",
+                      "Fat+Abe",
+                      "Saldo",
+                      "Diária",
+                      "%",
+                      "Desc.",
+                      "Cad.",
+                      "PMR",
+                      "Clientes",
+                      "Pedidos",
+                      "Mix",
+                      "Vd méd.",
+                    ].map((c, i) => (
                       <th key={c} className={i === 0 ? r.fixo : undefined} scope="col">
                         {c}
                       </th>
@@ -414,7 +425,8 @@ export function ListaClientes({ e, nome, onVendedor }: ComFiltros) {
             )}
             {semParados.length > 0 && <p className={s.rodape}>{semParados.map((l) => l.x.nome).join(", ")}: nenhum cliente parado.</p>}
             <p className={v.dica}>
-              Parado = sem compra com o vendedor há mais de {faixa} dias, contando só {b.filtros.tipos.length ? `o tipo de venda ${b.filtros.tipos.join(", ")}` : "nenhum tipo"}
+              Parado = sem compra com o vendedor há mais de {faixa} dias, contando só{" "}
+              {b.filtros.tipos.length ? `o tipo de venda ${b.filtros.tipos.join(", ")}` : "nenhum tipo"}
               {b.filtros.fornecedor ? ` do fornecedor ${b.filtros.fornecedor.nome}` : ""}. Venda em risco = média por mês dos últimos {d.meses} meses.
             </p>
           </>
@@ -425,8 +437,16 @@ export function ListaClientes({ e, nome, onVendedor }: ComFiltros) {
 }
 
 // ---------------------------------------------------------------- 3. Pedidos da equipe
+const POSICAO: Record<string, [string, string]> = {
+  B: ["bloqueado", v.seloVermelho],
+  P: ["pendente", v.seloLaranja],
+  L: ["liberado", v.seloAzul],
+  M: ["montado", v.seloAzul],
+};
+
 export function ListaPedidos({ e, nome, onVendedor }: ComFiltros) {
   const b = useRitmo<Abertos>("equipe", undefined, undefined, "pedidos");
+  const [busca, setBusca] = useState("");
   return (
     <TelaComFiltros
       titulo="Pedidos da equipe"
@@ -437,10 +457,18 @@ export function ListaPedidos({ e, nome, onVendedor }: ComFiltros) {
       filho={(d) => {
         const porVendedor = new Map<number, Abertos["pedidos"]>();
         for (const p of d.pedidos) porVendedor.set(p.codusur, [...(porVendedor.get(p.codusur) ?? []), p]);
+        // Em aberto = não faturado e NÃO bloqueado; bloqueado fica só no quadro "Bloqueados"
         const linhas = visiveis(e, b.filtros).map((x) => {
-          const abertos = porVendedor.get(x.codusur) ?? [];
-          return { x, abertos, bloqueados: abertos.filter((p) => p.posicao === "B"), valor: abertos.reduce((t, p) => t + p.valor, 0) };
+          const todos = porVendedor.get(x.codusur) ?? [];
+          const abertos = todos.filter((p) => p.posicao !== "B");
+          return { x, abertos, bloqueados: todos.filter((p) => p.posicao === "B"), valor: abertos.reduce((t, p) => t + p.valor, 0) };
         });
+        const nomeVend = new Map(linhas.map((l) => [l.x.codusur, l.x.nome]));
+        const achados = busca.trim()
+          ? d.pedidos
+              .filter((p) => nomeVend.has(p.codusur) && bate(busca, [p.codcli, p.numped], [p.cliente]))
+              .sort((a, z) => (GRAV[z.posicao] ?? 0) - (GRAV[a.posicao] ?? 0) || z.data.localeCompare(a.data))
+          : null;
         const comBloq = linhas.filter((l) => l.bloqueados.length > 0).sort((a, z) => z.bloqueados.length - a.bloqueados.length);
         const comAbertos = linhas.filter((l) => l.abertos.length > 0).sort((a, z) => z.valor - a.valor);
         const abertos = comAbertos.reduce((t, l) => t + l.abertos.length, 0);
@@ -448,74 +476,93 @@ export function ListaPedidos({ e, nome, onVendedor }: ComFiltros) {
         const bloqueados = comBloq.reduce((t, l) => t + l.bloqueados.length, 0);
         return (
           <>
-            <div className={v.grade2}>
-              <div className={v.numero}>
-                <span>Em aberto</span>
-                <strong style={{ color: abertos ? "var(--laranja)" : undefined }}>{plural(abertos, "pedido", "pedidos")}</strong>
-                <small>{reais(valorAbertos)}</small>
-              </div>
-              <div className={v.numero}>
-                <span>Bloqueados</span>
-                <strong style={{ color: bloqueados ? "var(--perigo)" : undefined }}>{plural(bloqueados, "pedido", "pedidos")}</strong>
-                <small>{comBloq.length ? plural(comBloq.length, "vendedor", "vendedores") : "nenhum parado"}</small>
-              </div>
-            </div>
-
-            {comBloq.length > 0 && (
-              <div className={s.bloqueados}>
-                <div className={s.cima}>
-                  <h2>Bloqueados</h2>
-                  <span className={v.seloVermelho}>resolver hoje</span>
-                </div>
-                <ul>
-                  {comBloq.map((l) => (
-                    <li key={l.x.codusur}>
-                      <button type="button" className={s.linha} onClick={() => onVendedor(l.x.codusur)}>
-                        <span className={s.cima}>
-                          <span className={s.nm}>
-                            {l.x.nome} <em>›</em>
-                          </span>
-                          <span className={v.seloVermelho}>
-                            {l.bloqueados.length} · {reaisCent(l.bloqueados.reduce((t, p) => t + p.valor, 0))}
-                          </span>
-                        </span>
-                        <span className={s.sub}>{juntarNomes([...new Set(l.bloqueados.map((p) => nomeProprio(p.cliente ?? `Cliente ${p.codcli}`)))])}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div className={s.ordenar}>
-              <span>Em aberto por vendedor</span>
-              <span>
-                <b>valor</b>
-              </span>
-            </div>
-
-            {comAbertos.length === 0 ? (
-              <div className={s.semAvisos}>
-                <Check size={18} /> {linhas.length ? "Nenhum pedido em aberto no período." : "Nenhum vendedor com esses filtros."}
-              </div>
+            <CampoBusca valor={busca} onMudar={setBusca} texto="Buscar por cliente, código ou nº do pedido" rotulo="Buscar pedido da equipe" />
+            {achados ? (
+              <Achados
+                vazio={`Nenhum pedido em aberto ou bloqueado com “${busca.trim()}”.`}
+                itens={achados.map((p) => ({
+                  chave: `${p.codusur}-${p.numped}`,
+                  codusur: p.codusur,
+                  titulo: nomeProprio(p.cliente ?? `Cliente ${p.codcli}`),
+                  sub: `Pedido ${p.numped} · ${dataCurta(p.data)} · ${nomeVend.get(p.codusur)}`,
+                  valor: reaisCent(p.valor),
+                  selo: POSICAO[p.posicao] ?? [p.posicao, v.selo],
+                }))}
+                onVendedor={onVendedor}
+              />
             ) : (
-              <ul className={s.lista}>
-                {comAbertos.map((l) => (
-                  <li key={l.x.codusur}>
-                    <button type="button" className={`${s.linha} ${s.linhaUma}`} onClick={() => onVendedor(l.x.codusur)}>
-                      <span className={s.nm}>{l.x.nome}</span>
-                      <span className={s.baixo} style={{ whiteSpace: "nowrap" }}>
-                        <span>
-                          {l.abertos.length} ped. · <b>{milhar(l.valor)}</b>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className={v.grade2}>
+                  <div className={v.numero}>
+                    <span>Em aberto</span>
+                    <strong style={{ color: abertos ? "var(--laranja)" : undefined }}>{plural(abertos, "pedido", "pedidos")}</strong>
+                    <small>{reais(valorAbertos)}</small>
+                  </div>
+                  <div className={v.numero}>
+                    <span>Bloqueados</span>
+                    <strong style={{ color: bloqueados ? "var(--perigo)" : undefined }}>{plural(bloqueados, "pedido", "pedidos")}</strong>
+                    <small>{comBloq.length ? plural(comBloq.length, "vendedor", "vendedores") : "nenhum parado"}</small>
+                  </div>
+                </div>
+
+                {comBloq.length > 0 && (
+                  <div className={s.bloqueados}>
+                    <div className={s.cima}>
+                      <h2>Bloqueados</h2>
+                      <span className={v.seloVermelho}>resolver hoje</span>
+                    </div>
+                    <ul>
+                      {comBloq.map((l) => (
+                        <li key={l.x.codusur}>
+                          <button type="button" className={s.linha} onClick={() => onVendedor(l.x.codusur)}>
+                            <span className={s.cima}>
+                              <span className={s.nm}>
+                                {l.x.nome} <em>›</em>
+                              </span>
+                              <span className={v.seloVermelho}>
+                                {l.bloqueados.length} · {reaisCent(l.bloqueados.reduce((t, p) => t + p.valor, 0))}
+                              </span>
+                            </span>
+                            <span className={s.sub}>{juntarNomes([...new Set(l.bloqueados.map((p) => nomeProprio(p.cliente ?? `Cliente ${p.codcli}`)))])}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className={s.ordenar}>
+                  <span>Em aberto por vendedor</span>
+                  <span>
+                    <b>valor</b>
+                  </span>
+                </div>
+
+                {comAbertos.length === 0 ? (
+                  <div className={s.semAvisos}>
+                    <Check size={18} /> {linhas.length ? "Nenhum pedido em aberto no período." : "Nenhum vendedor com esses filtros."}
+                  </div>
+                ) : (
+                  <ul className={s.lista}>
+                    {comAbertos.map((l) => (
+                      <li key={l.x.codusur}>
+                        <button type="button" className={`${s.linha} ${s.linhaUma}`} onClick={() => onVendedor(l.x.codusur)}>
+                          <span className={s.nm}>{l.x.nome}</span>
+                          <span className={s.baixo} style={{ whiteSpace: "nowrap" }}>
+                            <span>
+                              {l.abertos.length} ped. · <b>{milhar(l.valor)}</b>
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
             <p className={v.dica}>
-              {nomePeriodo(b.filtros)}: pedidos que ainda não foram faturados (posição diferente de F). Bloqueado = parou no crédito ou no comercial.
+              {nomePeriodo(b.filtros)}. Em aberto = pedido ainda não faturado (enviado, liberado, montado ou pendente). Bloqueado = parou no crédito ou no
+              comercial e aparece só no quadro de bloqueados.
             </p>
           </>
         );
@@ -527,6 +574,7 @@ export function ListaPedidos({ e, nome, onVendedor }: ComFiltros) {
 // ---------------------------------------------------------------- 4. Títulos vencidos
 export function ListaTitulos({ e, nome, onVendedor }: ComFiltros) {
   const [ordem, setOrdem] = useState<"valor" | "atraso">("valor");
+  const [busca, setBusca] = useState("");
   const b = useRitmo<Vencidos>("equipe", undefined, undefined, "titulos");
   return (
     <TelaComFiltros
@@ -548,54 +596,92 @@ export function ListaTitulos({ e, nome, onVendedor }: ComFiltros) {
         const porValor = [...linhas].sort((a, z) => z.valor - a.valor);
         const top2 = porValor.slice(0, 2).reduce((t, l) => t + l.valor, 0);
         const maior = porValor[0]?.valor ?? 0;
+        // Busca: um cartão por cliente (com o vendedor dele)
+        const nomeVend = new Map(visiveis(e, b.filtros).map((x) => [x.codusur, x.nome]));
+        type Achado = { codusur: number; codcli: number; cliente: string | null; valor: number; titulos: number; antigo: string };
+        const porCliente = new Map<string, Achado>();
+        if (busca.trim()) {
+          for (const x of d.titulos) {
+            if (!nomeVend.has(x.codusur) || !bate(busca, [x.codcli], [x.cliente])) continue;
+            const k = `${x.codusur}-${x.codcli}`;
+            const a = porCliente.get(k) ?? { codusur: x.codusur, codcli: x.codcli, cliente: x.cliente, valor: 0, titulos: 0, antigo: x.vencimento };
+            a.valor += x.valor;
+            a.titulos += x.quantidade;
+            if (x.vencimento < a.antigo) a.antigo = x.vencimento;
+            porCliente.set(k, a);
+          }
+        }
+        const achados = busca.trim() ? [...porCliente.values()].sort((a, z) => z.valor - a.valor) : null;
         return (
           <>
-            <div className={v.grade2}>
-              <div className={v.numero}>
-                <span>{b.filtros.vendedor ? "Vencido" : "Vencido na equipe"}</span>
-                <strong style={{ color: total > 0 ? "var(--perigo)" : undefined }}>{reais(total)}</strong>
-                <small>{plural(clientes, "cliente", "clientes")}</small>
-              </div>
-              <div className={v.numero}>
-                <span>Concentração</span>
-                <strong>{total > 0 ? pct((top2 / total) * 100, 0) : "–"}</strong>
-                <small>em {plural(Math.min(2, linhas.length), "vendedor", "vendedores")}</small>
-              </div>
-            </div>
-
-            <div className={s.ordenar}>
-              <button type="button" aria-pressed={ordem === "valor"} onClick={() => setOrdem("valor")}>
-                Ordenar: valor vencido
-              </button>
-              <button type="button" aria-pressed={ordem === "atraso"} onClick={() => setOrdem("atraso")}>
-                maior atraso
-              </button>
-            </div>
-
-            {linhas.length === 0 ? (
-              <div className={s.semAvisos}>
-                <Check size={18} /> Nenhum título vencido com esses filtros.
-              </div>
+            <CampoBusca valor={busca} onMudar={setBusca} texto="Buscar por nome ou código do cliente" rotulo="Buscar cliente nos títulos" />
+            {achados ? (
+              <Achados
+                vazio={`Nenhum cliente com título vencido com “${busca.trim()}”.`}
+                itens={achados.map((a) => {
+                  const atraso = diasEntre(a.antigo, d.hoje);
+                  const selo: [string, string] = [`${atraso} dias`, atraso > 90 ? v.seloVermelho : atraso > 30 ? v.seloLaranja : v.seloAzul];
+                  return {
+                    chave: `${a.codusur}-${a.codcli}`,
+                    codusur: a.codusur,
+                    titulo: nomeProprio(a.cliente ?? `Cliente ${a.codcli}`),
+                    sub: `Cód. ${a.codcli} · ${plural(a.titulos, "título", "títulos")} · ${nomeVend.get(a.codusur)}`,
+                    valor: reaisCent(a.valor),
+                    selo,
+                  };
+                })}
+                onVendedor={onVendedor}
+              />
             ) : (
-              <ul className={s.lista}>
-                {linhas.map((l) => (
-                  <li key={l.x.codusur}>
-                    <button type="button" className={s.linha} onClick={() => onVendedor(l.x.codusur)}>
-                      <span className={s.cima}>
-                        <span className={s.nm}>{l.x.nome}</span>
-                        <span className={s.valorVermelho}>{milhar(l.valor)}</span>
-                      </span>
-                      <span className={s.trilho} aria-hidden="true">
-                        <i style={{ width: `${maior ? (l.valor / maior) * 100 : 0}%`, background: "var(--perigo)", opacity: 0.75 }} />
-                      </span>
-                      <span className={s.cima}>
-                        <span className={s.sub}>{plural(l.clientes, "cliente com vencido", "clientes com vencido")}</span>
-                        <span className={l.atraso > 90 ? v.seloVermelho : l.atraso > 30 ? v.seloLaranja : v.seloAzul}>mais antigo: {l.atraso} dias</span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className={v.grade2}>
+                  <div className={v.numero}>
+                    <span>{b.filtros.vendedor ? "Vencido" : "Vencido na equipe"}</span>
+                    <strong style={{ color: total > 0 ? "var(--perigo)" : undefined }}>{reais(total)}</strong>
+                    <small>{plural(clientes, "cliente", "clientes")}</small>
+                  </div>
+                  <div className={v.numero}>
+                    <span>Concentração</span>
+                    <strong>{total > 0 ? pct((top2 / total) * 100, 0) : "–"}</strong>
+                    <small>em {plural(Math.min(2, linhas.length), "vendedor", "vendedores")}</small>
+                  </div>
+                </div>
+
+                <div className={s.ordenar}>
+                  <button type="button" aria-pressed={ordem === "valor"} onClick={() => setOrdem("valor")}>
+                    Ordenar: valor vencido
+                  </button>
+                  <button type="button" aria-pressed={ordem === "atraso"} onClick={() => setOrdem("atraso")}>
+                    maior atraso
+                  </button>
+                </div>
+
+                {linhas.length === 0 ? (
+                  <div className={s.semAvisos}>
+                    <Check size={18} /> Nenhum título vencido com esses filtros.
+                  </div>
+                ) : (
+                  <ul className={s.lista}>
+                    {linhas.map((l) => (
+                      <li key={l.x.codusur}>
+                        <button type="button" className={s.linha} onClick={() => onVendedor(l.x.codusur)}>
+                          <span className={s.cima}>
+                            <span className={s.nm}>{l.x.nome}</span>
+                            <span className={s.valorVermelho}>{milhar(l.valor)}</span>
+                          </span>
+                          <span className={s.trilho} aria-hidden="true">
+                            <i style={{ width: `${maior ? (l.valor / maior) * 100 : 0}%`, background: "var(--perigo)", opacity: 0.75 }} />
+                          </span>
+                          <span className={s.cima}>
+                            <span className={s.sub}>{plural(l.clientes, "cliente com vencido", "clientes com vencido")}</span>
+                            <span className={l.atraso > 90 ? v.seloVermelho : l.atraso > 30 ? v.seloLaranja : v.seloAzul}>mais antigo: {l.atraso} dias</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
             <p className={v.dica}>
               {NOME_VENCIMENTO[b.filtros.vencimento]}: títulos sem pagamento com vencimento antes de hoje. Vermelho = atraso acima de 90 dias.
@@ -604,5 +690,43 @@ export function ListaTitulos({ e, nome, onVendedor }: ComFiltros) {
         );
       }}
     />
+  );
+}
+
+// ---------------------------------------------------------------- resultado da busca (Pedidos e Títulos do supervisor)
+// Tocar abre o raio-x do vendedor daquele cliente.
+const GRAV: Record<string, number> = { B: 5, P: 4, L: 3, M: 2 };
+
+function Achados({
+  itens,
+  vazio,
+  onVendedor,
+}: {
+  itens: { chave: string; codusur: number; titulo: string; sub: string; valor: string; selo: [string, string] }[];
+  vazio: string;
+  onVendedor: (codusur: number) => void;
+}) {
+  if (itens.length === 0) return <div className={s.semAvisos}>{vazio}</div>;
+  return (
+    <>
+      <p className={s.sub}>{plural(itens.length, "resultado", "resultados")} · toque para abrir o raio-x do vendedor</p>
+      <ul className={s.lista}>
+        {itens.slice(0, 60).map((i) => (
+          <li key={i.chave}>
+            <button type="button" className={s.linha} onClick={() => onVendedor(i.codusur)}>
+              <span className={s.cima}>
+                <span className={s.nm}>{i.titulo}</span>
+                <b style={{ whiteSpace: "nowrap" }}>{i.valor}</b>
+              </span>
+              <span className={s.cima}>
+                <span className={s.sub}>{i.sub}</span>
+                <span className={i.selo[1]}>{i.selo[0]}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {itens.length > 60 && <p className={s.rodape}>Mostrando 60 de {itens.length}. Digite mais para achar.</p>}
+    </>
   );
 }

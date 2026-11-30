@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Unlock } from "lucide-react";
 import { buscarTudo, dataCurta, doVendedor, hojeISO, plural, reais, reaisCent } from "@/lib/telas";
+import { bate, CampoBusca } from "./CampoBusca";
 import Esqueleto from "./Esqueleto";
 import ModalPedido from "./ModalPedido";
 import v from "./vendedor.module.css";
@@ -40,6 +41,7 @@ export default function TelaPedidos({ codusur }: { codusur?: number } = {}) {
   const [filtro, setFiltro] = useState<Filtro>("abertos");
   const [mostrar, setMostrar] = useState(40);
   const [pedindo, setPedindo] = useState<Cliente | null>(null);
+  const [busca, setBusca] = useState("");
 
   useEffect(() => {
     Promise.all([
@@ -69,17 +71,25 @@ export default function TelaPedidos({ codusur }: { codusur?: number } = {}) {
 
   const mes = hojeISO().slice(0, 7);
   const doMes = pedidos.filter((p) => p.data.startsWith(mes));
-  const abertos = doMes.filter((p) => p.posicao !== "F");
+  // Em aberto = enviado, liberado, montado ou pendente (ainda não faturado). Bloqueado fica só em "Bloqueados".
+  const abertos = doMes.filter((p) => p.posicao !== "F" && p.posicao !== "B");
   const bloqueados = doMes.filter((p) => p.posicao === "B");
   const fechados = doMes.filter((p) => p.posicao === "F");
   const soma = (l: Pedido[]) => l.reduce((s, p) => s + p.valor, 0);
   const nomeMes = new Date().toLocaleDateString("pt-BR", { month: "long" });
 
   const daLista = filtro === "abertos" ? abertos : filtro === "bloqueados" ? bloqueados : fechados;
-  // Bloqueado primeiro; depois do mais novo para o mais antigo
-  const ordenados = [...daLista].sort(
-    (a, b) => Number(b.posicao === "B") - Number(a.posicao === "B") || `${b.data}${b.hora ?? ""}`.localeCompare(`${a.data}${a.hora ?? ""}`),
-  );
+  const nomeDe = (p: Pedido) => {
+    const c = p.codcli !== null ? clientes.get(p.codcli) : undefined;
+    return c?.fantasia ?? c?.nome ?? p.cliente ?? `Cliente ${p.codcli}`;
+  };
+  // Busca: nome do cliente, código do cliente ou número do pedido
+  const achados = daLista.filter((p) => {
+    const c = p.codcli !== null ? clientes.get(p.codcli) : undefined;
+    return bate(busca, [p.codcli, p.numped], [c?.nome, c?.fantasia, p.cliente]);
+  });
+  // Do mais novo para o mais antigo
+  const ordenados = [...achados].sort((a, b) => `${b.data}${b.hora ?? ""}`.localeCompare(`${a.data}${a.hora ?? ""}`));
 
   return (
     <section className={v.tela}>
@@ -134,15 +144,23 @@ export default function TelaPedidos({ codusur }: { codusur?: number } = {}) {
         ))}
       </div>
 
+      <CampoBusca valor={busca} onMudar={setBusca} texto="Buscar por cliente, código ou nº do pedido" rotulo="Buscar pedido" />
+
       {ordenados.length === 0 ? (
         <p className={styles.vazio}>
-          {filtro === "bloqueados" ? "Nenhum pedido bloqueado." : filtro === "abertos" ? "Nenhum pedido em aberto: tudo faturado." : "Nenhum pedido fechado neste mês ainda."}
+          {busca.trim()
+            ? `Nenhum pedido com “${busca.trim()}” em ${filtro === "abertos" ? "Em aberto" : filtro === "bloqueados" ? "Bloqueados" : "Fechados"}.`
+            : filtro === "bloqueados"
+              ? "Nenhum pedido bloqueado."
+              : filtro === "abertos"
+                ? "Nenhum pedido em aberto: tudo faturado."
+                : "Nenhum pedido fechado neste mês ainda."}
         </p>
       ) : (
         <ul className={styles.lista}>
           {ordenados.slice(0, mostrar).map((p) => {
             const c = p.codcli !== null ? clientes.get(p.codcli) : undefined;
-            const nome = c?.fantasia ?? c?.nome ?? p.cliente ?? `Cliente ${p.codcli}`;
+            const nome = nomeDe(p);
             const etapa = ETAPA_DA_POSICAO[p.posicao] ?? 0;
             const bloqueado = p.posicao === "B";
             return (
@@ -189,7 +207,8 @@ export default function TelaPedidos({ codusur }: { codusur?: number } = {}) {
       )}
 
       <p className={v.dica}>
-        Caminho do pedido: Enviado → Liberado → Montado → Fechado (faturado). Bloqueado = parou no crédito ou no comercial.
+        Caminho do pedido: Enviado → Liberado → Montado → Fechado (faturado). Em aberto = ainda não faturado. Bloqueado = parou no crédito ou no comercial
+        (aparece só em Bloqueados).
       </p>
 
       {pedindo && <ModalPedido cliente={pedindo} onFechar={() => setPedindo(null)} onEnviado={() => setPedindo(null)} />}
