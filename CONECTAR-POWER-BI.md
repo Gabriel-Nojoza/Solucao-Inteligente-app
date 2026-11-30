@@ -1,58 +1,49 @@
-# Conectar o Power BI no banco do app (só leitura)
+# Power BI: os pedidos de crédito do app no relatório
 
-O Power BI busca os pedidos de crédito direto no banco do app (Supabase = PostgreSQL),
-como mais uma fonte ao lado do Winthor. A cada atualização agendada ele pega tudo até aquele momento.
+O Power BI chama um **link de dados** (o robô `creditos-bi`) com uma **chave** e recebe os pedidos de crédito.
+Ele não entra no banco: não precisa de certificado, de usuário de banco nem de gateway.
+A cada atualização agendada (ex.: 7:30, 12:30, 14:00, 16:30) ele busca tudo até aquele momento.
 
-## 1. No Supabase (uma vez)
-1. SQL Editor > colar `supabase/11-power-bi-leitura.sql`.
-2. Trocar `COLOQUE-A-SENHA-AQUI` por uma senha forte (16+ caracteres, letras e números). **Não salvar a senha em arquivo.**
-3. Run. O resultado mostra as 2 visões e quantas linhas cada uma tem.
-
-O que foi criado:
-| Visão | O que tem |
+| Tabela | O que tem |
 |---|---|
-| `bi.creditos` | Um pedido por linha: data, tipo, situação, valor pedido e aprovado, cliente, vendedor, supervisor, aprovador, horas até decidir, motivo da recusa |
-| `bi.limite_previsto` | Por cliente com pedido: limite do Winthor + aprovado e ainda não lançado = limite que vai valer |
+| `creditos` | Um pedido por linha: data, tipo, situação, valor pedido e aprovado, cliente, vendedor, supervisor, aprovador, horas até decidir, motivo da recusa |
+| `limite_previsto` | Por cliente com pedido: limite do Winthor + aprovado e ainda não lançado = limite que vai valer |
 
-O usuário `powerbi_leitura` só enxerga essas 2 visões. Não vê as tabelas, não grava, não apaga.
+## 1. No Supabase (uma vez por empresa)
+1. **SQL Editor** > colar `supabase/11-power-bi.sql` > Run. A conferência mostra quantas linhas cada tabela tem
+   e `app_consegue_chamar = false` (o app não consegue usar as funções do Power BI).
+2. **Edge Functions > Secrets** > novo segredo `CHAVE_BI` = uma chave de **40 letras e números** (gerar, não inventar).
+   Guardar a chave no gerenciador de senhas. **Não salvar em arquivo nem mandar por WhatsApp/e-mail.**
+3. **Edge Functions > Deploy a new function > Via Editor** > nome `creditos-bi` > colar
+   `supabase/functions/creditos-bi/index.ts` > Deploy.
+4. Na função > **Details** > **Verify JWT** = **desligado** > Save. (Quem protege é a chave.)
 
-## 2. Os dados da conexão
-No Supabase, botão **Connect** (no alto) > **Session pooler**. Anotar:
-- **Servidor:** o `host` (algo como `aws-0-sa-east-1.pooler.supabase.com`) + `:5432`
-- **Banco:** `postgres`
-- **Usuário:** `powerbi_leitura.` + o código do projeto (ex.: `powerbi_leitura.bawubmfgctumajansgpo`)
-- **Senha:** a que foi colocada no passo 1
+## 2. No Power BI Desktop
+Para cada tabela:
+1. **Página Inicial > Obter dados > Consulta em branco**.
+2. **Editor Avançado** > apagar tudo > colar o arquivo `power-bi/creditos.pq` (ou `power-bi/limite-previsto.pq`).
+3. Trocar `COLE-A-CHAVE-AQUI` pela chave > Concluído.
+4. Se perguntar o tipo de acesso ao link: **Anônimo** > Conectar. (A chave vai no cabeçalho, não no login.)
+5. Renomear a consulta ("Créditos do app" / "Limite previsto") > **Fechar e Aplicar**.
+6. Relacionar com o modelo do Winthor por `codcli` (cliente) e `codusur` (vendedor).
 
-Usar o **Session pooler** (não o "Direct connection"): a conexão direta do Supabase não funciona em muitas redes.
+## 3. No Power BI online (depois de publicar)
+Configurações do modelo semântico > **Credenciais da fonte de dados** > a fonte `...supabase.co/functions/v1` >
+Editar credenciais > **Anônimo** > marcar **"Ignorar conexão de teste"** > Entrar.
+Não precisa de gateway para essa fonte. A atualização agendada que já existe passa a trazer os créditos.
 
-## 3. Certificado (evita o erro "certificado inválido")
-O Supabase usa um certificado próprio, que o Windows não conhece.
-1. Supabase > Project Settings > Database > **SSL Configuration** > **Download certificate**.
-2. Antes de instalar, conferir: clicar 2 vezes no arquivo > deve dizer "Emitido para: **Supabase Root 2021 CA**",
-   válido até 26/04/2031 (impressão digital começa com **A4518A09**).
-3. Instalar certificado > **Máquina Local** (pede senha de administrador do Windows) >
-   "Colocar todos os certificados no repositório a seguir" > Procurar > **Autoridades de Certificação Raiz Confiáveis** > Concluir.
-   - "Usuário Atual" (sem administrador) serve só para o Power BI Desktop daquele usuário.
-   - O **gateway** roda como um serviço do Windows, com outro usuário: para ele, tem que ser **Máquina Local**,
-     no computador onde o gateway está instalado. Depois, reiniciar o gateway (app do gateway > Configurações do serviço > Reiniciar).
-4. Fechar e abrir de novo o Power BI Desktop.
+## Se der erro
+| Mensagem | O que fazer |
+|---|---|
+| `Chave inválida` (401) | A chave do Power BI está diferente do segredo `CHAVE_BI` |
+| `Robô sem chave` (503) | Falta o segredo `CHAVE_BI` (ou tem menos de 32 caracteres) |
+| `O banco não respondeu` (500) | Rodar o `supabase/11-power-bi.sql` |
+| 401 com "JWT" na mensagem | Desligar o **Verify JWT** da função |
 
-## 4. No Power BI Desktop
-1. Obter dados > **Banco de dados PostgreSQL**.
-2. Servidor: `host:5432` (digitar à mão; colado pode vir com espaço e dar "Insira um valor válido") · Banco de dados: `postgres` · Modo: **Importar**.
-3. Credenciais: aba **Banco de dados** > usuário e senha do passo 2.
-4. Marcar `bi.creditos` e `bi.limite_previsto` > Carregar.
-5. Relacionar com o modelo do Winthor por `codcli` (cliente) e `codusur` (vendedor).
+## Trocar a chave (se vazar ou alguém sair da empresa)
+Supabase > Edge Functions > Secrets > editar `CHAVE_BI` > e trocar a chave nas 2 consultas do Power BI.
+A chave antiga para de funcionar na hora.
 
-## 5. No Power BI online (depois de publicar)
-Configurações do modelo semântico > **Credenciais da fonte de dados** > PostgreSQL > usuário e senha.
-Se pedir gateway, usar o mesmo que já atualiza o Winthor (com o certificado do passo 3 instalado nele).
-A atualização agendada que já existe (7:30, 12:30, 14:00, 16:30) passa a trazer os créditos também.
-
-## Trocar a senha
-Rodar o `11-power-bi-leitura.sql` de novo com a senha nova e atualizar as credenciais no Power BI.
-
-## Desligar o acesso
-```sql
-alter role powerbi_leitura nologin;
-```
+## Outra empresa
+Mesmos passos no Supabase dela; nas consultas, trocar o `Endereco` pelo do projeto dela
+(`https://<código-do-projeto>.supabase.co/functions/v1`) e usar a chave dela.

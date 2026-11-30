@@ -1,40 +1,15 @@
 -- =====================================================================
--- Power BI lendo o banco do app (SÓ LEITURA)
+-- Power BI: os pedidos de crédito do app num "link de dados"
 --
--- Cria:
---   1. a pasta "bi" com 2 visões prontas para o Power BI:
---        bi.creditos         -> cada pedido de crédito/limite, com vendedor, supervisor e decisão
---        bi.limite_previsto  -> limite do Winthor + o que foi aprovado no app e ainda não foi lançado
---   2. o usuário "powerbi_leitura", que só enxerga a pasta "bi".
---      Ele NÃO vê as tabelas do app, NÃO altera e NÃO apaga nada.
+-- O Power BI NÃO entra no banco. Ele chama o robô "creditos-bi" (Edge Function)
+-- com uma chave, e o robô devolve só o que estas 2 visões mostram:
+--   bi.creditos         -> cada pedido de crédito/limite, com vendedor, supervisor e decisão
+--   bi.limite_previsto  -> limite do Winthor + o que foi aprovado no app e ainda não foi lançado
 --
--- Antes de rodar: troque COLOQUE-A-SENHA-AQUI por uma senha forte (só letras e números,
--- 20 ou mais). Não salve a senha em arquivo: guarde no gerenciador de senhas.
--- Pode rodar de novo quantas vezes quiser (só troca a senha e refaz as visões).
+-- Este arquivo cria a pasta "bi", as 2 visões e 2 funções que só o robô (service_role) pode usar.
+-- Pode rodar de novo quantas vezes quiser.
 -- =====================================================================
 
-do $$
-declare
-  v_senha text := 'COLOQUE-A-SENHA-AQUI';
-begin
-  if v_senha like '%SENHA-AQUI%' or length(v_senha) < 16 then
-    raise exception 'Troque COLOQUE-A-SENHA-AQUI por uma senha de 16 caracteres ou mais.';
-  end if;
-  if exists (select 1 from pg_roles where rolname = 'powerbi_leitura') then
-    execute format('alter role powerbi_leitura with login password %L', v_senha);
-  else
-    execute format('create role powerbi_leitura with login password %L connection limit 5', v_senha);
-  end if;
-end $$;
-
--- Consultas do Power BI não podem travar o banco: no máximo 2 minutos cada.
-alter role powerbi_leitura set statement_timeout = '120s';
--- Só leitura, mesmo se alguém tentar gravar.
-alter role powerbi_leitura set default_transaction_read_only = on;
--- Horário de Brasília nas datas.
-alter role powerbi_leitura set timezone = 'America/Sao_Paulo';
-
--- A pasta só do Power BI.
 create schema if not exists bi;
 revoke all on schema bi from public;
 
@@ -100,13 +75,31 @@ from public.fca_clientes c
 join public.fca_solicitacoes s on s.codcli = c.codcli
 group by c.codcli;
 
--- As visões leem as tabelas com a permissão do dono (por isso o Power BI não precisa ver as tabelas).
--- O usuário do Power BI só pode LER a pasta "bi".
-grant usage on schema bi to powerbi_leitura;
-grant select on all tables in schema bi to powerbi_leitura;
-revoke all on all tables in schema public from powerbi_leitura;
+-- ---------------------------------------------------------------------
+-- 3. Funções que o robô chama. Devolvem a visão inteira num JSON só
+--    (assim não esbarra no limite de 1000 linhas da API).
+--    Só o service_role (a chave mestra, que fica no robô) pode chamar.
+-- ---------------------------------------------------------------------
+create or replace function public.bi_creditos() returns json
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(json_agg(c order by c.id_pedido), '[]'::json) from bi.creditos c
+$$;
 
--- Conferência: deve mostrar as 2 visões e quantas linhas cada uma tem.
-select 'bi.creditos' as visao, count(*) as linhas from bi.creditos
+create or replace function public.bi_limite_previsto() returns json
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(json_agg(l order by l.codcli), '[]'::json) from bi.limite_previsto l
+$$;
+
+revoke all on function public.bi_creditos()        from public, anon, authenticated;
+revoke all on function public.bi_limite_previsto() from public, anon, authenticated;
+grant execute on function public.bi_creditos()        to service_role;
+grant execute on function public.bi_limite_previsto() to service_role;
+
+-- Conferência: quantas linhas cada visão tem e se o app (anon/authenticated) está bloqueado.
+select 'bi.creditos' as visao, json_array_length(public.bi_creditos()) as linhas,
+       has_function_privilege('anon', 'public.bi_creditos()', 'execute') as app_consegue_chamar
 union all
-select 'bi.limite_previsto', count(*) from bi.limite_previsto;
+select 'bi.limite_previsto', json_array_length(public.bi_limite_previsto()),
+       has_function_privilege('anon', 'public.bi_limite_previsto()', 'execute');
