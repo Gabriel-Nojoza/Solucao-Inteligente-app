@@ -17,7 +17,7 @@ do $$
 declare
   v_senha text := 'COLOQUE-A-SENHA-AQUI';
 begin
-  if v_senha = 'COLOQUE-A-SENHA-AQUI' or length(v_senha) < 16 then
+  if v_senha like '%SENHA-AQUI%' or length(v_senha) < 16 then
     raise exception 'Troque COLOQUE-A-SENHA-AQUI por uma senha de 16 caracteres ou mais.';
   end if;
   if exists (select 1 from pg_roles where rolname = 'powerbi_leitura') then
