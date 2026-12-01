@@ -1,6 +1,6 @@
 "use client";
 
-// Estado das telas que perguntam ao Power BI pelo robô ritmo-bi: filtros (guardados na sessão),
+// Estado das telas que perguntam ao Power BI pelo robô ritmo-bi: filtros (na memória do app; reabrir = limpo),
 // dados, painel de filtros e opções do painel.
 // O supervisor usa a MESMA chave ("equipe") em Equipe, Clientes, Pedidos, Títulos e Raio-x:
 // escolheu o vendedor Gabriel numa tela, as outras também mostram só ele.

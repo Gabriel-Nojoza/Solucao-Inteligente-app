@@ -144,23 +144,28 @@ export function buscarOpcoes(codusur?: number): Promise<Opcoes> {
   return chamar<Opcoes>({ acao: "opcoes", codusur });
 }
 
-// ---------------------------------------------------------------- filtros guardados na sessão
-// (trocar de aba e voltar mantém os filtros; fechar o navegador volta ao padrão)
+// ---------------------------------------------------------------- filtros guardados na memória do app
+// Trocar de tela (Equipe, Clientes, Pedidos, Títulos) mantém os filtros.
+// Abrir ou recarregar o app, ou sair e entrar de novo, começa LIMPO (todos os vendedores).
+const memoria = new Map<string, FiltrosRitmo>();
+
+// Versões antigas guardavam no navegador (o filtro "grudava" ao reabrir): apaga o que sobrou
+try {
+  for (const k of Object.keys(sessionStorage)) if (k.startsWith("filtros:")) sessionStorage.removeItem(k);
+} catch {
+  // sem sessionStorage (ou rodando no servidor): nada a apagar
+}
+
 export function lerFiltros(tela: string): FiltrosRitmo {
-  try {
-    const t = sessionStorage.getItem(`filtros:${tela}`);
-    if (t) return { ...FILTROS_PADRAO, ...JSON.parse(t) };
-  } catch {
-    // sem sessionStorage: usa o padrão
-  }
-  return { ...FILTROS_PADRAO };
+  const f = memoria.get(tela);
+  return f ? { ...f } : { ...FILTROS_PADRAO };
 }
 export function guardarFiltros(tela: string, f: FiltrosRitmo) {
-  try {
-    sessionStorage.setItem(`filtros:${tela}`, JSON.stringify(f));
-  } catch {
-    // não guarda; tudo bem
-  }
+  memoria.set(tela, { ...f });
+}
+// Ao sair do app
+export function esquecerFiltros() {
+  memoria.clear();
 }
 
 // ---------------------------------------------------------------- textos

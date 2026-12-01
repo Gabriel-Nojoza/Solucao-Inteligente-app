@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BarChart3, ClipboardList, FileCheck2, Gauge, History, Home, Inbox, Receipt, UserCog, Users } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { esquecerFiltros } from "@/lib/ritmo";
 import BarraTopo, { type ItemMenu } from "@/components/BarraTopo";
 import Capa, { type Destino } from "@/components/Capa";
 import Esqueleto from "@/components/Esqueleto";
@@ -99,6 +100,7 @@ export default function Inicio() {
   }, [router]);
 
   async function sair() {
+    esquecerFiltros(); // quem entrar depois começa sem filtro
     await supabase.auth.signOut();
     router.replace("/login");
   }
