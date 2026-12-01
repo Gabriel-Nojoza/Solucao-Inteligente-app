@@ -1,18 +1,20 @@
 /* ===== CELULAR (padrão) ===== */
 
 /* A tela tem exatamente a altura do celular: nada de rolar.
-   Fundo em 2 camadas:
-   1) clareado branco que começa 290px acima do fim da tela (atrás do formulário);
-   2) a imagem do celular. Se a tela for baixa, a imagem sobe (valor negativo)
-      para o logo não ficar atrás do formulário. */
+   Fundo: a capa do celular, com um escurecido leve embaixo (atrás do formulário)
+   para as letras brancas aparecerem bem. Nada de faixa branca: o formulário é transparente. */
 .tela {
   height: 100dvh;
   display: flex;
   flex-direction: column;
   background:
-    linear-gradient(to bottom, transparent calc(100% - 290px), rgba(255, 255, 255, 0.92) calc(100% - 230px)),
+    linear-gradient(to bottom, transparent calc(100% - 330px), rgba(3, 14, 34, 0.55) calc(100% - 200px)),
     var(--login-celular);
-  background-color: var(--azul);
+  /* Tela baixa: a capa sobe para o logo (fim do círculo ≈ 131% da largura) não ficar atrás do formulário */
+  background-position:
+    0 0,
+    center min(0px, calc(100dvh - 340px - 131vw));
+  background-color: #061a3a;
 }
 
 /* Espaço vazio em cima: ocupa o que sobrar da tela. */
@@ -61,28 +63,40 @@
   font-size: 0.95rem;
 }
 
-/* Campo "linha": só a borda de baixo. */
+/* Campo "linha" transparente: só a borda de baixo, letra branca em cima da capa. */
 .cartao input {
   width: 100%;
   height: 52px;
   margin-bottom: 18px;
   padding: 0 2px;
   border: none;
-  border-bottom: 2px solid color-mix(in srgb, var(--azul) 35%, transparent);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.45);
   border-radius: 0;
   background: transparent;
-  color: #0d1b3e;
+  color: #ffffff;
+  caret-color: #a3e635;
   font-size: 1rem;
 }
 
 .cartao input::placeholder {
-  color: #5b6782;
+  color: rgba(255, 255, 255, 0.7);
 }
 
-/* Ao tocar no campo, a linha fica azul forte. */
+/* Ao tocar no campo, a linha fica verde (cor da capa). */
 .cartao input:focus {
   outline: none;
-  border-bottom-color: var(--azul);
+  border-bottom-color: #a3e635;
+}
+
+/* E-mail e senha preenchidos sozinhos pelo celular: o navegador pinta o campo de
+   branco/azul-claro. Isto mantém transparente e com letra branca. */
+.cartao input:-webkit-autofill,
+.cartao input:-webkit-autofill:hover,
+.cartao input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #ffffff;
+  caret-color: #a3e635;
+  -webkit-box-shadow: 0 0 0 1000px transparent inset;
+  transition: background-color 9999s ease-in-out 0s;
 }
 
 .campoSenha {
@@ -91,6 +105,12 @@
 
 .campoSenha input {
   padding-right: 96px;
+}
+
+/* Esconde o "olhinho" do próprio navegador (Edge): já temos o botão Mostrar */
+.campoSenha input::-ms-reveal,
+.campoSenha input::-ms-clear {
+  display: none;
 }
 
 .mostrar {
@@ -102,7 +122,7 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--azul);
+  color: #a3e635;
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
@@ -110,25 +130,29 @@
 
 .erro {
   margin: -4px 0 14px;
-  color: #c62828;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.85);
+  color: #ffffff;
   font-size: 0.9rem;
   font-weight: 600;
 }
 
+/* Botão Entrar: verde da capa, letra azul-marinho */
 .entrar {
   height: 50px;
   margin-top: 8px;
   border: none;
   border-radius: 12px;
-  background: var(--azul);
-  color: #ffffff;
+  background: linear-gradient(90deg, #a3e635, #4ade80);
+  color: #061a3a;
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
 }
 
 .entrar:hover {
-  background: var(--azul-escuro);
+  filter: brightness(1.05);
 }
 
 .entrar:disabled {
@@ -139,7 +163,7 @@
 .ajuda {
   margin-top: 16px;
   text-align: center;
-  color: #3d4b66;
+  color: rgba(255, 255, 255, 0.75);
   font-size: 0.85rem;
 }
 
@@ -202,6 +226,18 @@
     border: 1px solid color-mix(in srgb, var(--azul) 20%, transparent);
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.8);
+    color: #0d1b3e;
+    caret-color: auto;
+  }
+
+  .cartao input::placeholder {
+    color: #5b6782;
+  }
+
+  .cartao input:-webkit-autofill,
+  .cartao input:-webkit-autofill:hover,
+  .cartao input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #0d1b3e;
   }
 
   .cartao input:focus {
@@ -213,6 +249,11 @@
     top: 5px;
     right: 6px;
     padding: 0 12px;
+    color: var(--azul);
+  }
+
+  .ajuda {
+    color: #3d4b66;
   }
 
   .entrar {

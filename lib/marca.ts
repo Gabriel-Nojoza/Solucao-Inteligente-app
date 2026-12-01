@@ -18,9 +18,9 @@ export type Marca = {
 
 export const MARCA: Marca = {
   id: "solucao",
-  nome: "Solução Inteligente",
-  empresa: "Solução Inteligente",
-  produto: "Solução Inteligente",
+  nome: "BIGO", // nome do app (aba do navegador, login, topo)
+  empresa: "Solução Inteligente", // quem fala com o cliente no WhatsApp
+  produto: "BIGO",
   logo: { src: "/marca/solucao/logo.png", largura: 34, altura: 34 },
   icone: "/marca/solucao/icone-32.png",
   iconeApple: "/marca/solucao/apple-icon.png",
