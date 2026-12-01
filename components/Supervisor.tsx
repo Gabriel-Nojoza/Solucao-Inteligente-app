@@ -123,6 +123,8 @@ export default function Supervisor({ aba, toques, nome, onAba }: Props) {
   }, [end]);
 
   const abrirVendedor = (codusur: number) => ir({ rca: codusur, ver: null, cli: null }, true);
+  // Ficha do cliente (abre nas telas do vendedor dele; Voltar volta para a lista)
+  const abrirFicha = (codusur: number, codcli: number) => ir({ rca: codusur, ver: "clientes", cli: codcli }, true);
 
   function irDaCapa(aba: AbaSupervisor, filtro?: FiltroMeta) {
     filtroPendente.current = filtro ?? null;
@@ -178,11 +180,11 @@ export default function Supervisor({ aba, toques, nome, onAba }: Props) {
           onVendedor={abrirVendedor}
         />
       ) : aba === "clientes" ? (
-        <ListaClientes key={toques} e={equipe} nome={nome} onVendedor={abrirVendedor} />
+        <ListaClientes key={toques} e={equipe} nome={nome} onFicha={abrirFicha} />
       ) : aba === "pedidos" ? (
-        <ListaPedidos key={toques} e={equipe} nome={nome} onVendedor={abrirVendedor} />
+        <ListaPedidos key={toques} e={equipe} nome={nome} onFicha={abrirFicha} />
       ) : aba === "titulos" ? (
-        <ListaTitulos key={toques} e={equipe} nome={nome} onVendedor={abrirVendedor} />
+        <ListaTitulos key={toques} e={equipe} nome={nome} onFicha={abrirFicha} />
       ) : (
         <CapaSupervisor e={equipe} nome={nome} onIr={irDaCapa} />
       )}

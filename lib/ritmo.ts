@@ -102,9 +102,22 @@ export type Compras = { hoje: string; meses: number; compras: { codusur: number;
 export type Abertos = {
   hoje: string;
   periodo: Ritmo["periodo"];
-  pedidos: { codusur: number; numped: number; codcli: number | null; cliente: string | null; data: string; posicao: string; valor: number }[];
+  pedidos: { codusur: number; numped: number; codcli: number | null; cliente: string | null; data: string; hora: string | null; posicao: string; valor: number; itens: number }[];
 };
-export type Vencidos = { hoje: string; titulos: { codusur: number; codcli: number; cliente: string | null; vencimento: string; valor: number; quantidade: number }[] };
+export type TituloBI = {
+  codusur: number;
+  codcli: number;
+  cliente: string | null;
+  cidade: string | null;
+  duplicata: string | null;
+  prestacao: string | null;
+  numnota: string | null;
+  cobranca: string | null;
+  vencimento: string;
+  valor: number;
+  quantidade: number;
+};
+export type Vencidos = { hoje: string; titulos: TituloBI[] };
 
 export function buscarRitmo(f: FiltrosRitmo, codusur?: number): Promise<Ritmo> {
   return buscarBI<Ritmo>("ritmo", f, codusur);

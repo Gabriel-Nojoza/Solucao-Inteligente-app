@@ -494,3 +494,9 @@
     padding-right: 18px;
   }
 }
+
+/* Nome do vendedor na linha cinza do cartão do cliente (telas do supervisor) */
+.vendLinha {
+  color: #1d4ed8;
+  font-weight: 600;
+}

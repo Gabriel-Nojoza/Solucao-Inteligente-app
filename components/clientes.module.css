@@ -59,6 +59,7 @@
 
 .lista {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* nome comprido não estica o cartão para fora da tela */
   gap: 10px;
   list-style: none;
 }
@@ -165,6 +166,6 @@
   }
 
   .lista {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

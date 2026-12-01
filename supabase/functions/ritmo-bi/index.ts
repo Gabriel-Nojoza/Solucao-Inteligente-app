@@ -20,7 +20,7 @@
 
 const DATASET = "635da640-7bb8-4cb0-9924-d21cea92d2d2"; // PORTIFOLIO_COMERCIAL (dados fictícios)
 const CACHE_MINUTOS = 10;
-const VERSAO = 1; // muda quando a conta muda (invalida o cache antigo)
+const VERSAO = 2; // muda quando a conta muda (invalida o cache antigo)
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -283,7 +283,8 @@ export function consultaAbertos(rcas, f, p) {
   return `EVALUATE
 SUMMARIZECOLUMNS(${P}[CODUSUR], ${P}[NUMPED], ${P}[CODCLI], ${P}[CLIENTE], ${P}[POSICAO],
   FILTER(${P}, ${filtros.join(" && ")}),
-  "valor", SUMX(${P}, ${P}[QT] * ${P}[PRUNIT]), "data", MIN(${P}[DATA]))`;
+  "valor", SUMX(${P}, ${P}[QT] * ${P}[PRUNIT]), "data", MIN(${P}[DATA]), "itens", COUNTROWS(${P}),
+  "hora", MIN(${P}[HORA]), "minuto", MIN(${P}[MINUTO]))`;
 }
 
 // Títulos vencidos (sem pagamento). "vencimento": todos / venceram neste mês / no mês passado
@@ -298,7 +299,7 @@ export function consultaVencidos(rcas, f, hoje) {
     f.filial ? `${T}[CODFILIAL] = "${f.filial}"` : null,
   ].filter(Boolean);
   return `EVALUATE
-SUMMARIZECOLUMNS(${T}[CODUSUR], ${T}[CODCLI], ${T}[CLIENTE], ${T}[DTVENC],
+SUMMARIZECOLUMNS(${T}[CODUSUR], ${T}[CODCLI], ${T}[CLIENTE], ${T}[MUNICENT], ${T}[DUPLIC], ${T}[PREST], ${T}[NUMNOTA], ${T}[COBRANCA], ${T}[DTVENC],
   FILTER(${T}, ${filtros.join(" && ")}),
   "valor", SUM(${T}[VALOR]), "titulos", COUNTROWS(${T}))`;
 }
@@ -329,11 +330,14 @@ export function montarAbertos(linhas, p, hoje) {
         codcli: l.CODCLI ?? null,
         cliente: l.CLIENTE ? String(l.CLIENTE).trim() : null,
         data: soDia(l.data),
+        hora: l.hora === null || l.hora === undefined ? null : `${String(l.hora).padStart(2, "0")}:${String(l.minuto ?? 0).padStart(2, "0")}`,
         posicao,
         valor: num(l.valor),
+        itens: num(l.itens),
       });
     } else {
       x.valor += num(l.valor);
+      x.itens += num(l.itens);
       if ((GRAVIDADE[posicao] ?? 0) > (GRAVIDADE[x.posicao] ?? 0)) x.posicao = posicao;
     }
   }
@@ -349,6 +353,11 @@ export function montarVencidos(linhas, hoje) {
         codusur: l.CODUSUR,
         codcli: l.CODCLI,
         cliente: l.CLIENTE ? String(l.CLIENTE).trim() : null,
+        cidade: l.MUNICENT ? String(l.MUNICENT).trim() : null,
+        duplicata: l.DUPLIC === null || l.DUPLIC === undefined ? null : String(l.DUPLIC),
+        prestacao: l.PREST === null || l.PREST === undefined ? null : String(l.PREST),
+        numnota: l.NUMNOTA === null || l.NUMNOTA === undefined ? null : String(l.NUMNOTA),
+        cobranca: l.COBRANCA ? String(l.COBRANCA).trim() : null,
         vencimento: soDia(l.DTVENC),
         valor: r2(num(l.valor)),
         quantidade: num(l.titulos),

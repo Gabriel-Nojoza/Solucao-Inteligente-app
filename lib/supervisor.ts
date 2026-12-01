@@ -23,6 +23,8 @@ export type Cliente = {
   nome: string;
   fantasia: string | null;
   codusur: number;
+  cidade: string | null;
+  telefone: string | null;
   ultima_compra: string | null;
   media_mensal: number;
   bloqueado: boolean | null;
@@ -53,7 +55,7 @@ export async function carregarEquipe(): Promise<DadosEquipe> {
   const hoje = hojeISO();
   const [r, clientes, pedidos, vencidos] = await Promise.all([
     supabase.rpc("fca_resumo_capa"),
-    buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, codusur, ultima_compra, media_mensal, bloqueado", "codcli"),
+    buscarTudo<Cliente>("fca_clientes", "codcli, nome, fantasia, codusur, cidade, telefone, ultima_compra, media_mensal, bloqueado", "codcli"),
     buscarTudo<Pedido>("fca_pedidos", "numped, codusur, codcli, cliente, data, posicao, valor", "numped", { gte: { data: inicioMesPassado(hoje) } }),
     buscarTudo<Titulo>("fca_titulos", "codusur, codcli, cliente, valor, vencimento", "vencimento", { lt: { vencimento: hoje } }),
   ]);
