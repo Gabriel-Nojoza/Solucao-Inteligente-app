@@ -17,10 +17,10 @@
 
   /* Capa do login (artes do Gabriel, já com o logo).
      Celular: a arte em pé, presa em cima (o formulário fica na parte de baixo, que é só fundo).
-     Computador: a arte deitada, com o logo no centro; o cartão fica à esquerda, por cima do notebook. */
+     Computador: a arte deitada (BIGO), com o logo no centro; o cartão transparente fica à direita. */
   --login-celular: url("/marca/solucao/capa-celular.jpg") center top / cover no-repeat;
   --login-capa: url("/marca/solucao/capa-computador.jpg") center / cover no-repeat;
-  --login-lado: flex-start;
+  --login-lado: flex-end;
 
   /* Neutros */
   --fundo: #f4f6fa;

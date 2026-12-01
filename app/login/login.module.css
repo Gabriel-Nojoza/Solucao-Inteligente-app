@@ -176,9 +176,9 @@
     flex-direction: row;
     justify-content: var(--login-lado);
     align-items: center;
-    padding: 32px;
+    padding: 32px clamp(32px, 7vw, 120px);
     background: var(--login-capa);
-    background-color: #dfe8f7;
+    background-color: #061a3a;
   }
 
   .marca {
@@ -191,17 +191,19 @@
     padding: 0;
   }
 
-  /* No computador o formulário volta a ser o cartão de vidro fosco. */
+  /* No computador o formulário é um cartão de vidro TRANSPARENTE (escuro, sem branco),
+     à direita da capa, com letras brancas. */
   .cartao {
     padding: 36px 32px;
     background:
-      linear-gradient(90deg, var(--amarelo), var(--vermelho)) top / 100% 5px no-repeat,
-      rgba(255, 255, 255, 0.6);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.7);
+      linear-gradient(90deg, #a3e635, #22d3ee) top / 100% 4px no-repeat,
+      rgba(4, 18, 44, 0.35);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 20px;
-    box-shadow: 0 16px 40px color-mix(in srgb, var(--azul-escuro) 25%, transparent);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    color: #ffffff;
   }
 
   /* Título e rótulos aparecem de novo. */
@@ -211,49 +213,46 @@
     display: block;
   }
 
+  .app {
+    color: #a3e635;
+  }
+
+  .cartao h1 {
+    color: #ffffff;
+  }
+
+  .dica {
+    color: rgba(255, 255, 255, 0.75);
+  }
+
   .cartao label {
     display: block;
     margin-bottom: 6px;
+    color: rgba(255, 255, 255, 0.9);
     font-size: 0.9rem;
     font-weight: 600;
   }
 
-  /* Campos voltam a ser caixinhas. */
+  /* Campos em caixinhas transparentes */
   .cartao input {
     height: 46px;
     margin-bottom: 14px;
     padding: 0 14px;
-    border: 1px solid color-mix(in srgb, var(--azul) 20%, transparent);
+    border: 1px solid rgba(255, 255, 255, 0.3);
     border-radius: 12px;
-    background: rgba(255, 255, 255, 0.8);
-    color: #0d1b3e;
-    caret-color: auto;
-  }
-
-  .cartao input::placeholder {
-    color: #5b6782;
-  }
-
-  .cartao input:-webkit-autofill,
-  .cartao input:-webkit-autofill:hover,
-  .cartao input:-webkit-autofill:focus {
-    -webkit-text-fill-color: #0d1b3e;
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .cartao input:focus {
-    outline: 2px solid var(--azul);
-    border-color: transparent;
+    outline: none;
+    border-color: #a3e635;
+    background: rgba(255, 255, 255, 0.1);
   }
 
   .mostrar {
     top: 5px;
     right: 6px;
     padding: 0 12px;
-    color: var(--azul);
-  }
-
-  .ajuda {
-    color: #3d4b66;
   }
 
   .entrar {
